@@ -47,6 +47,27 @@ export async function upstream(target, init = {}) {
   return fetch(target, { ...init, headers, redirect: "follow" });
 }
 
+// 上游偶发 TLS 中途断连（本地版对应 [SSL: UNEXPECTED_EOF_WHILE_READING]），
+// Workers 里表现为 fetch 直接抛异常。这类是瞬时故障，重试即可恢复。
+const TRANSIENT = /network|connection|reset|eof|timeout|aborted|fetch failed|terminated|other side closed/i;
+
+export async function fetchText(target, init = {}, retries = 3) {
+  let lastErr;
+  for (let i = 0; i < retries; i++) {
+    try {
+      const res = await upstream(target, init);
+      const raw = await res.text();
+      return { res, raw };
+    } catch (e) {
+      lastErr = e;
+      const msg = String((e && e.message) || e);
+      if (!TRANSIENT.test(msg) || i === retries - 1) break;
+      await new Promise((r) => setTimeout(r, 300 * 2 ** i));
+    }
+  }
+  throw lastErr;
+}
+
 /* ---------------- 验证码抽取 ---------------- */
 
 const OTP_KEYWORD =
@@ -91,9 +112,9 @@ export async function messageOtp(contentUrl, messageId) {
   const u = new URL(contentUrl);
   u.pathname = u.pathname.replace(/\/+$/, "") + "/" + encodeURIComponent(String(messageId));
   try {
-    const res = await upstream(u.toString());
+    const { res, raw } = await fetchText(u.toString());
     if (!res.ok) return null;
-    const data = await res.json();
+    const data = JSON.parse(raw);
     return extractOtp(data.text || "", data.html || "");
   } catch {
     return null;

@@ -1,4 +1,4 @@
-import { json, upstream, isAllowed } from "../_lib/cluster.js";
+import { json, fetchText, isAllowed } from "../_lib/cluster.js";
 
 // GET /api/fetch?url=<编码后的目标地址>
 // 只代理白名单域，原样回传上游状态/关键响应头/JSON 与原始文本
@@ -9,8 +9,7 @@ export async function onRequestGet({ request }) {
   }
 
   try {
-    const res = await upstream(target);
-    const raw = await res.text();
+    const { res, raw } = await fetchText(target);
     let data = null;
     try {
       data = JSON.parse(raw);
@@ -28,9 +27,12 @@ export async function onRequestGet({ request }) {
       raw,
     });
   } catch (e) {
-    return json({
-      ok: false,
-      error: String(e && e.message ? e.message : e),
-    });
+    const msg = String((e && e.message) || e);
+    const friendly = /eof|reset|network|connection|terminated|other side closed|fetch failed/i.test(msg)
+      ? "上游连接被对端中断，已自动重试仍失败，稍后再试"
+      : /timeout|aborted/i.test(msg)
+        ? "上游响应超时，稍后再试"
+        : msg;
+    return json({ ok: false, error: friendly, detail: msg });
   }
 }

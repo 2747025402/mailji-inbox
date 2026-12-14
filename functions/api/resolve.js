@@ -1,4 +1,4 @@
-import { json, upstream, CLUSTER } from "../_lib/cluster.js";
+import { json, fetchText, CLUSTER } from "../_lib/cluster.js";
 
 // POST /api/resolve  { email, api_url }  ->  { ok, mailbox } | { ok:false, error }
 export async function onRequestPost({ request }) {
@@ -19,12 +19,11 @@ export async function onRequestPost({ request }) {
   }
 
   try {
-    const res = await upstream(CLUSTER + "/public/inbox/resolve", {
+    const { res, raw: text } = await fetchText(CLUSTER + "/public/inbox/resolve", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, api_url: apiUrl }),
     });
-    const text = await res.text();
     let data;
     try {
       data = JSON.parse(text);
@@ -40,6 +39,10 @@ export async function onRequestPost({ request }) {
     }
     return json({ ok: true, mailbox: data.mailbox });
   } catch (e) {
-    return json({ ok: false, error: String(e && e.message ? e.message : e) });
+    const msg = String((e && e.message) || e);
+    const friendly = /eof|reset|network|connection|terminated|other side closed|fetch failed/i.test(msg)
+      ? "上游连接被对端中断，已自动重试仍失败，稍后再试"
+      : msg;
+    return json({ ok: false, error: friendly, detail: msg });
   }
 }
