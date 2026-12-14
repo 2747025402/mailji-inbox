@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>邮集 · 本地收件台</title>
+<style>
+:root{
+  --bg:#eef1f8;
+  --bg-1:#dfe6ff;
+  --bg-2:#e6fbf6;
+  --panel:#ffffff;
+  --panel-2:#f7f9fd;
+  --panel-3:#eff3fa;
+  --border:#e3e8f2;
+  --border-strong:#d3dbe9;
+  --text:#0f172a;
+  --text-2:#334155;
+  --muted:#7c8aa0;
+  --brand:#5b6ef5;
+  --brand-2:#8b5cf6;
+  --brand-3:#22d3ee;
+  --ok:#0ea472;
+  --ok-bg:#e7fbf3;
+  --ok-border:#a7efd2;
+  --danger:#e5484d;
+  --danger-bg:#fdeced;
+  --shadow-sm:0 1px 2px rgba(16,24,40,.05);
+  --shadow:0 8px 24px -12px rgba(16,24,40,.18),0 2px 6px -2px rgba(16,24,40,.06);
+  --shadow-lg:0 24px 60px -28px rgba(16,24,40,.35);
+  --radius:14px;
+  --radius-sm:10px;
+}
+[data-theme="dark"]{
+  --bg:#080b14;
+  --bg-1:#141a33;
+  --bg-2:#07231f;
+  --panel:#111725;
+  --panel-2:#0d1320;
+  --panel-3:#171f30;
+  --border:#222b3d;
+  --border-strong:#2d3a52;
+  --text:#e8eef9;
+  --text-2:#c2cddd;
+  --muted:#7d8ba3;
+  --brand:#7c8bff;
+  --brand-2:#a78bfa;
+  --brand-3:#22d3ee;
+  --ok:#34d399;
+  --ok-bg:#0c2a22;
+  --ok-border:#1c5c4a;
+  --danger:#ff6b6f;
+  --danger-bg:#2a1214;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.4);
+  --shadow:0 10px 30px -16px rgba(0,0,0,.8),0 2px 8px -4px rgba(0,0,0,.5);
+  --shadow-lg:0 28px 70px -30px rgba(0,0,0,.9);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',Roboto,sans-serif;
+  font-size:14px;color:var(--text);
+  background:var(--bg);
+  background-image:
+    radial-gradient(900px 500px at 8% -8%, var(--bg-1), transparent 60%),
+    radial-gradient(800px 520px at 100% 0%, var(--bg-2), transparent 62%);
+  background-attachment:fixed;
+  -webkit-font-smoothing:antialiased;
+  transition:background-color .25s ease,color .25s ease;
+}
+::selection{background:color-mix(in srgb,var(--brand) 28%,transparent)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:20px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:var(--muted);background-clip:padding-box;border:2px solid transparent}
+::-webkit-scrollbar-track{background:transparent}
+
+.app{display:flex;flex-direction:column;height:100vh}
+
+/* ---------- header ---------- */
+header{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  padding:12px 20px;
+  background:color-mix(in srgb,var(--panel) 78%,transparent);
+  backdrop-filter:saturate(180%) blur(18px);
+  -webkit-backdrop-filter:saturate(180%) blur(18px);
+  border-bottom:1px solid var(--border);
+  z-index:20;
+}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.mark{
+  width:38px;height:38px;border-radius:11px;flex-shrink:0;
+  display:grid;place-items:center;font-size:18px;color:#fff;
+  background:linear-gradient(135deg,var(--brand) 0%,var(--brand-2) 55%,var(--brand-3) 100%);
+  box-shadow:0 8px 20px -8px color-mix(in srgb,var(--brand) 75%,transparent);
+}
+.brand h1{margin:0;font-size:16px;font-weight:700;letter-spacing:.2px;line-height:1.2}
+.brand p{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* ---------- buttons ---------- */
+button{
+  font-family:inherit;font-size:13px;line-height:1;color:var(--text-2);
+  padding:9px 13px;border-radius:9px;cursor:pointer;
+  background:var(--panel);border:1px solid var(--border-strong);
+  box-shadow:var(--shadow-sm);
+  transition:transform .12s ease,background .18s ease,border-color .18s ease,box-shadow .18s ease,color .18s ease;
+  white-space:nowrap;
+}
+button:hover{background:var(--panel-3);border-color:var(--muted);transform:translateY(-1px)}
+button:active{transform:translateY(0) scale(.985)}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+button.primary{
+  color:#fff;border-color:transparent;
+  background:linear-gradient(135deg,var(--brand),var(--brand-2));
+  box-shadow:0 10px 22px -12px color-mix(in srgb,var(--brand) 90%,transparent);
+}
+button.primary:hover{filter:brightness(1.06)}
+button.ghost{background:transparent;border-color:transparent;box-shadow:none;color:var(--muted)}
+button.ghost:hover{background:var(--panel-3);color:var(--text-2)}
+button.danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 30%,var(--border));background:var(--danger-bg)}
+button.danger:hover{background:color-mix(in srgb,var(--danger) 16%,var(--panel))}
+button.icon{padding:9px 10px;font-size:15px}
+
+/* ---------- inputs ---------- */
+input,select,textarea{
+  width:100%;font-family:inherit;font-size:13px;color:var(--text);
+  padding:9px 11px;border-radius:9px;
+  background:var(--panel-2);border:1px solid var(--border-strong);
+  transition:border-color .18s ease,box-shadow .18s ease,background .18s ease;
+}
+input::placeholder,textarea::placeholder{color:var(--muted)}
+input:focus,select:focus,textarea:focus{
+  outline:none;background:var(--panel);
+  border-color:color-mix(in srgb,var(--brand) 65%,var(--border-strong));
+  box-shadow:0 0 0 3.5px color-mix(in srgb,var(--brand) 18%,transparent);
+}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 16px) 52%,calc(100% - 11px) 52%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:30px}
+textarea{resize:vertical;line-height:1.6}
+input[type=checkbox]{width:auto;accent-color:var(--brand);cursor:pointer}
+
+/* ---------- layout ---------- */
+.main{display:flex;flex:1;min-height:0}
+.sidebar{
+  width:336px;flex-shrink:0;display:flex;flex-direction:column;min-width:0;
+  background:color-mix(in srgb,var(--panel) 65%,transparent);
+  border-right:1px solid var(--border);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+}
+.controls{padding:14px;display:flex;flex-direction:column;gap:9px;border-bottom:1px solid var(--border)}
+.row{display:flex;gap:7px;align-items:center}
+.search-wrap{position:relative}
+.search-wrap span{position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--muted);pointer-events:none}
+.search-wrap input{padding-left:31px}
+.list-meta{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:9px 16px 8px;font-size:11.5px;color:var(--muted);
+  letter-spacing:.4px;text-transform:uppercase;font-weight:600;
+}
+.list{flex:1;overflow-y:auto;padding:0 8px 12px}
+
+.item{
+  position:relative;display:flex;align-items:center;gap:10px;
+  padding:10px 10px;margin-bottom:3px;border-radius:11px;cursor:pointer;
+  border:1px solid transparent;
+  transition:background .16s ease,border-color .16s ease,transform .12s ease;
+}
+.item:hover{background:var(--panel-3)}
+.item.active{
+  background:color-mix(in srgb,var(--brand) 11%,var(--panel));
+  border-color:color-mix(in srgb,var(--brand) 34%,transparent);
+  box-shadow:var(--shadow-sm);
+}
+.item.active::before{
+  content:"";position:absolute;left:-8px;top:50%;transform:translateY(-50%);
+  width:3px;height:22px;border-radius:3px;
+  background:linear-gradient(180deg,var(--brand),var(--brand-2));
+}
+.avatar{
+  width:34px;height:34px;border-radius:10px;flex-shrink:0;
+  display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;
+  letter-spacing:.3px;
+  box-shadow:inset 0 -8px 14px -8px rgba(0,0,0,.35);
+}
+.item-info{flex:1;min-width:0}
+.email{font-size:12.8px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.group-tag{
+  display:inline-block;margin-top:4px;font-size:10.5px;padding:2px 7px;border-radius:20px;
+  color:var(--muted);background:var(--panel-3);border:1px solid var(--border);
+}
+.item .chk{flex-shrink:0;opacity:0;transition:opacity .15s ease}
+.item:hover .chk,.item.active .chk,.item .chk:checked{opacity:1}
+
+.content{flex:1;padding:16px 18px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:13px;min-width:0}
+
+/* ---------- cards ---------- */
+.card{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px;box-shadow:var(--shadow);
+}
+.hero{
+  position:relative;overflow:hidden;
+  background:
+    radial-gradient(680px 220px at 0% 0%, color-mix(in srgb,var(--brand) 12%,transparent), transparent 70%),
+    radial-gradient(520px 220px at 100% 100%, color-mix(in srgb,var(--brand-3) 12%,transparent), transparent 70%),
+    var(--panel);
+}
+.hero::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);
+  background-size:34px 34px;opacity:.28;
+  mask-image:radial-gradient(420px 180px at 12% 0%,#000,transparent 75%);
+  -webkit-mask-image:radial-gradient(420px 180px at 12% 0%,#000,transparent 75%);
+}
+.hero > *{position:relative;z-index:1}
+.mailbox-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.mailbox-title{
+  font-size:17px;font-weight:750;letter-spacing:.2px;word-break:break-all;
+  display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+}
+.live{
+  display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;
+  color:var(--ok);background:var(--ok-bg);border:1px solid var(--ok-border);
+  padding:3px 9px;border-radius:20px;
+}
+.live i{width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 60%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.mailbox-url{
+  margin-top:7px;font-size:11px;color:var(--muted);word-break:break-all;line-height:1.55;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  background:var(--panel-3);border:1px solid var(--border);border-radius:8px;
+  padding:6px 9px;display:inline-block;max-width:100%;
+}
+
+/* ---------- otp hero ---------- */
+.otp-zone{margin-top:15px;display:flex;gap:14px;align-items:stretch;flex-wrap:wrap}
+.otp-card{
+  flex:1;min-width:280px;position:relative;overflow:hidden;
+  border-radius:13px;padding:15px 17px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--ok) 14%,var(--panel)),color-mix(in srgb,var(--brand-3) 12%,var(--panel)));
+  border:1px solid var(--ok-border);
+}
+.otp-card::before{
+  content:"";position:absolute;top:-60%;left:-30%;width:60%;height:220%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);
+  transform:rotate(18deg);animation:sheen 4.5s ease-in-out infinite;
+}
+[data-theme="dark"] .otp-card::before{background:linear-gradient(90deg,transparent,rgba(255,255,255,.09),transparent)}
+@keyframes sheen{0%,55%{left:-40%}100%{left:130%}}
+.otp-label{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--ok);opacity:.9}
+.otp-value{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px;
+}
+.otp-digits{
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:34px;font-weight:800;letter-spacing:3px;line-height:1;
+  color:var(--ok);
+  text-shadow:0 2px 18px color-mix(in srgb,var(--ok) 35%,transparent);
+  word-break:break-all;
+}
+.otp-src{margin-top:8px;font-size:11.5px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:2.5px 8px;border-radius:20px;background:var(--panel);border:1px solid var(--border);color:var(--text-2)}
+.otp-empty{
+  flex:1;min-width:280px;display:flex;align-items:center;gap:10px;
+  border-radius:13px;padding:16px 17px;
+  border:1px dashed var(--border-strong);background:var(--panel-2);color:var(--muted);font-size:12.5px;
+}
+
+/* ---------- split ---------- */
+.split{display:flex;gap:13px;min-height:0;flex:1}
+.msg-list{
+  width:392px;flex-shrink:0;display:flex;flex-direction:column;
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+  overflow:hidden;box-shadow:var(--shadow);
+}
+.msg-list-head{
+  padding:12px 14px;border-bottom:1px solid var(--border);
+  display:flex;justify-content:space-between;align-items:center;
+  background:var(--panel-2);
+}
+.msg-list-head strong{font-size:13px;font-weight:700}
+.badge{font-size:11px;font-weight:600;color:var(--brand);background:color-mix(in srgb,var(--brand) 13%,transparent);border:1px solid color-mix(in srgb,var(--brand) 25%,transparent);padding:2px 8px;border-radius:20px}
+.msg-items{flex:1;overflow-y:auto}
+.msg{
+  padding:11px 14px;cursor:pointer;position:relative;
+  border-bottom:1px solid color-mix(in srgb,var(--border) 60%,transparent);
+  transition:background .15s ease;
+}
+.msg:hover{background:var(--panel-2)}
+.msg.active{background:color-mix(in srgb,var(--brand) 10%,var(--panel))}
+.msg.active::before{
+  content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
+  background:linear-gradient(180deg,var(--brand),var(--brand-2));
+}
+.msg-top{display:flex;justify-content:space-between;gap:9px;font-size:11px;color:var(--muted);align-items:center}
+.msg-from{display:flex;align-items:center;gap:6px;min-width:0}
+.msg-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;background:var(--brand);opacity:.85}
+.msg-top span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msg strong{display:block;font-size:13px;margin-top:4px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.pager{display:flex;justify-content:center;gap:8px;padding:10px;border-top:1px solid var(--border);background:var(--panel-2);align-items:center}
+
+/* ---------- detail ---------- */
+.detail{
+  flex:1;min-width:0;overflow-y:auto;padding:18px 20px;
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:var(--shadow);
+}
+.detail h2{margin:0 0 12px;font-size:17px;line-height:1.45;word-break:break-word;font-weight:700;letter-spacing:.2px}
+.meta{
+  display:grid;gap:5px;font-size:12px;color:var(--muted);
+  background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:11px 13px;
+  word-break:break-all;
+}
+.meta b{color:var(--text-2);font-weight:600;margin-right:6px}
+.tabs{display:flex;gap:7px;margin:15px 0 13px;align-items:center;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--panel-3);border:1px solid var(--border);border-radius:10px;padding:3px;gap:3px}
+.seg button{
+  border:none;background:transparent;box-shadow:none;padding:7px 13px;border-radius:7px;
+  font-size:12.5px;color:var(--muted);font-weight:600;
+}
+.seg button:hover{background:transparent;color:var(--text-2);transform:none}
+.seg button.on{background:var(--panel);color:var(--text);box-shadow:var(--shadow-sm)}
+.body-text{
+  white-space:pre-wrap;word-break:break-word;font-size:13.5px;line-height:1.85;color:var(--text-2);
+  background:var(--panel-2);border:1px solid var(--border);border-radius:11px;padding:16px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'PingFang SC',monospace;
+}
+.mail-frame{width:100%;height:540px;border:1px solid var(--border);border-radius:11px;background:#fff}
+
+pre{
+  background:#0b1020;color:#dbe4f5;padding:14px;border-radius:10px;
+  overflow-x:auto;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all;margin:0;
+  border:1px solid #1c2740;
+}
+
+/* ---------- misc ---------- */
+.hint{font-size:12px;color:var(--muted);line-height:1.6}
+.status{font-size:11.5px;color:var(--muted);margin-top:10px;display:flex;align-items:center;gap:6px}
+.status.err{color:var(--danger)}
+.empty{text-align:center;color:var(--muted);padding:52px 20px;font-size:13px;line-height:1.8}
+.empty .big{font-size:34px;display:block;margin-bottom:10px;opacity:.5}
+.empty b{display:block;color:var(--text-2);font-size:14px;margin-bottom:4px}
+
+.skeleton{position:relative;overflow:hidden;background:var(--panel-3);border-radius:8px}
+.skeleton::after{
+  content:"";position:absolute;inset:0;transform:translateX(-100%);
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--panel) 80%,transparent),transparent);
+  animation:shimmer 1.4s infinite;
+}
+@keyframes shimmer{100%{transform:translateX(100%)}}
+.sk-line{height:11px;margin-bottom:9px}
+.sk-line.w60{width:60%}
+.sk-line.w40{width:40%}
+
+/* ---------- modal ---------- */
+.modal-mask{
+  position:fixed;inset:0;z-index:100;padding:18px;
+  display:none;align-items:center;justify-content:center;
+  background:color-mix(in srgb,#000 46%,transparent);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+}
+.modal-mask.show{display:flex;animation:fade .18s ease}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.modal{
+  width:620px;max-width:100%;max-height:88vh;overflow:auto;
+  background:var(--panel);border:1px solid var(--border);border-radius:16px;
+  padding:20px;display:flex;flex-direction:column;gap:13px;
+  box-shadow:var(--shadow-lg);
+  animation:pop .2s cubic-bezier(.2,.9,.3,1.2);
+}
+@keyframes pop{from{transform:translateY(12px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+.modal h3{margin:0;font-size:16px;font-weight:700}
+.modal-foot{display:flex;justify-content:flex-end;gap:8px}
+
+/* ---------- toast ---------- */
+.toasts{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{
+  background:var(--panel);border:1px solid var(--border-strong);border-radius:11px;
+  padding:10px 16px;font-size:13px;font-weight:600;color:var(--text);
+  box-shadow:var(--shadow-lg);display:flex;align-items:center;gap:8px;
+  animation:toastIn .22s cubic-bezier(.2,.9,.3,1.2);
+}
+.toast.ok{border-color:var(--ok-border)}
+.toast.ok .dot{color:var(--ok)}
+@keyframes toastIn{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+
+@media(max-width:1080px){
+  .split{flex-direction:column}
+  .msg-list{width:100%;max-height:44vh}
+  .sidebar{width:290px}
+}
+@media(max-width:820px){
+  .main{flex-direction:column}
+  .sidebar{width:100%;max-height:38vh;border-right:none;border-bottom:1px solid var(--border)}
+  .content{padding:12px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="mark">✉</div>
+      <div>
+        <h1>邮集 · 本地收件台</h1>
+        <p>隐藏邮箱实时取件 · 验证码自动提取</p>
+      </div>
+    </div>
+    <div class="toolbar">
+      <button class="primary" onclick="openImport()">＋ 粘贴导入</button>
+      <button onclick="document.getElementById('fileInput').click()">导入文件</button>
+      <input id="fileInput" type="file" accept=".txt,.csv,.json" style="display:none" onchange="importFile(event)">
+      <button onclick="exportData()">导出</button>
+      <button class="danger" onclick="deleteSelected()">删除勾选</button>
+      <button class="icon ghost" id="themeBtn" onclick="toggleTheme()" title="切换主题">🌙</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <aside class="sidebar">
+      <div class="controls">
+        <div class="search-wrap">
+          <span>⌕</span>
+          <input id="searchInput" placeholder="搜索邮箱..." oninput="renderList()">
+        </div>
+        <div class="row">
+          <select id="groupFilter" onchange="renderList()"></select>
+          <button onclick="createGroup()" title="新建分组" style="flex-shrink:0">＋ 组</button>
+        </div>
+        <div class="row">
+          <button onclick="toggleSelectAll()" style="flex:1">全选</button>
+          <button onclick="moveSelected()" style="flex:1">移动</button>
+          <button onclick="loadMailbox(true)" style="flex:1">↻ 刷新</button>
+        </div>
+      </div>
+      <div class="list-meta"><span>我的邮箱</span><span id="countSpan">0</span></div>
+      <div id="mailList" class="list"></div>
+    </aside>
+    <main class="content" id="detailPane"></main>
+  </div>
+</div>
+
+<div id="importModal" class="modal-mask">
+  <div class="modal">
+    <h3>粘贴数据导入</h3>
+    <div class="hint">一行一条 <code>邮箱----取件链接</code>，也支持邮箱与链接分两行；TXT / CSV / JSON 均可。单次最多 10,000 条，重复记录自动跳过。</div>
+    <textarea id="importText" rows="9" placeholder="drives00_revue@icloud.com----https://mail.lzyozs.online/api/v1/otp?token=..."></textarea>
+    <div class="modal-foot">
+      <button onclick="closeImport()">取消</button>
+      <button class="primary" onclick="doImportText()">直接导入</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" class="toasts"></div>
+
+<script>
+const KEY = "mailji_local_v3";
+const DEFAULT_ITEMS = [{
+  id: "default-1",
+  email: "drives00_revue@icloud.com",
+  url: "https://mail.lzyozs.online/api/v1/otp?token=icm_ZGx0AwAAAAAAAdbiI3VMrdoTpmDidtX6JvhRS_TlfTA",
+  group: "默认分组"
+}];
+
+let state;
+try { state = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { state = null; }
+if (!state || !Array.isArray(state.items) || !Array.isArray(state.groups)) {
+  state = { groups: ["默认分组"], items: DEFAULT_ITEMS.slice() };
+  localStorage.setItem(KEY, JSON.stringify(state));
+}
+let selectedIds = new Set();
+let activeId = state.items.length ? state.items[0].id : null;
+let pageOffset = 0;
+let currentMessages = [];
+let currentDetailId = null;
+let autoTimer = null;
+let busy = false;
+
+const PAGE = 50;
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+const esc = s => String(s == null ? "" : s)
+  .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+/* ---------------- 主题 ---------------- */
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  const b = document.getElementById("themeBtn");
+  if (b) b.textContent = t === "dark" ? "☀" : "🌙";
+  try { localStorage.setItem("mailji_theme", t); } catch (e) {}
+}
+function toggleTheme() {
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+}
+(function initTheme() {
+  let t = null;
+  try { t = localStorage.getItem("mailji_theme"); } catch (e) {}
+  if (!t) t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  applyTheme(t);
+})();
+
+/* ---------------- 小工具 ---------------- */
+function toast(msg, ok) {
+  const box = document.getElementById("toasts");
+  if (!box) return;
+  const el = document.createElement("div");
+  el.className = "toast" + (ok === false ? "" : " ok");
+  el.innerHTML = '<span class="dot">' + (ok === false ? "!" : "✓") + "</span>" + esc(msg);
+  box.appendChild(el);
+  setTimeout(() => { el.style.opacity = "0"; el.style.transform = "translateY(8px)"; el.style.transition = "all .2s ease"; }, 1500);
+  setTimeout(() => el.remove(), 1800);
+}
+
+function copyText(txt, btn) {
+  const done = () => {
+    if (btn) { const o = btn.textContent; btn.textContent = "已复制"; setTimeout(() => btn.textContent = o, 1200); }
+    toast("已复制：" + txt);
+  };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(txt).then(done).catch(() => fallbackCopy(txt, done));
+  } else fallbackCopy(txt, done);
+}
+function fallbackCopy(txt, done) {
+  const ta = document.createElement("textarea");
+  ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand("copy"); done(); } catch (e) { alert("复制失败：" + txt); }
+  document.body.removeChild(ta);
+}
+
+const addr = v => {
+  if (typeof v === "string") return v;
+  if (Array.isArray(v)) return v.map(addr).join(", ");
+  return (v && (v.address || v.email || v.name)) || "—";
+};
+const senderName = v => {
+  if (Array.isArray(v) && v.length) return v[0].name || v[0].email || "—";
+  if (v && typeof v === "object") return v.name || v.email || "—";
+  return addr(v);
+};
+function fmtTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return String(iso);
+  const p = n => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+const extractOtp = t => {
+  const s = String(t == null ? "" : t)
+    .replace(/(?:https?:\/\/|www\.)\S+/gi, " ")
+    .replace(/[0-9A-Za-z_\-]{12,}/g, " ");
+  const m = s.match(/(?:验证码|校验码|verification code|security code|login code|launch code|one[\s-]*time (?:code|password)|passcode|pin code|\bcode\b|\botp\b|\bpin\b)[^0-9]{0,24}(\d{4,8})(?![0-9])/i);
+  if (m) return m[1];
+  const lines = s.split(/\r?\n/).map(x => x.trim());
+  return lines.find(x => /^\d{4,8}$/.test(x)) || null;
+};
+
+// 头像配色：按字符串哈希取一个稳定的渐变色
+function avatarStyle(str) {
+  let h = 0;
+  for (let i = 0; i < String(str).length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+  const hue = h % 360;
+  const hue2 = (hue + 42) % 360;
+  return "background:linear-gradient(135deg,hsl(" + hue + ",72%,56%),hsl(" + hue2 + ",74%,48%))";
+}
+const initial = s => {
+  const t = String(s || "?").trim();
+  return (t[0] || "?").toUpperCase();
+};
+
+// content_url 形如 https://.../messages?token=xxx
+// 取单封正文必须把 id 拼进 pathname（.../messages/<id>?token=xxx），
+// 直接拼在查询串后面会丢掉凭证校验，服务端返回 401 Invalid mailbox credential。
+function withPathSuffix(contentUrl, suffix) {
+  const u = new URL(contentUrl);
+  u.pathname = u.pathname.replace(/\/+$/, "") + suffix;
+  return u.toString();
+}
+function toOtpUrl(contentUrl) {
+  const u = new URL(contentUrl);
+  u.pathname = u.pathname.replace(/\/messages\/?$/, "/otp/wait");
+  return u.toString();
+}
+
+/* ---------------- 导入 / 分组 ---------------- */
+function openImport() { document.getElementById("importModal").classList.add("show"); }
+function closeImport() { document.getElementById("importModal").classList.remove("show"); }
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeImport(); });
+document.getElementById("importModal").addEventListener("click", e => {
+  if (e.target.id === "importModal") closeImport();
+});
+
+function parseLines(text) {
+  const lines = String(text).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const out = [];
+  for (let i = 0; i < lines.length && out.length < 10000; i++) {
+    const line = lines[i];
+    if (line.indexOf("----") > 0) {
+      const idx = line.indexOf("----");
+      const email = line.slice(0, idx).trim();
+      const url = line.slice(idx + 4).trim();
+      if (email.indexOf("@") > 0 && url.indexOf("http") === 0) out.push({ email, url });
+      continue;
+    }
+    if (line.indexOf(",") > 0 && line.indexOf("http") > 0) {
+      const parts = line.split(",");
+      const email = parts[0].trim().replace(/^"|"$/g, "");
+      const url = parts.slice(1).join(",").trim().replace(/^"|"$/g, "");
+      if (email.indexOf("@") > 0 && url.indexOf("http") === 0) out.push({ email, url });
+      continue;
+    }
+    if (line.indexOf("@") > 0 && i + 1 < lines.length && lines[i + 1].indexOf("http") === 0) {
+      out.push({ email: line, url: lines[++i] });
+    }
+  }
+  return out;
+}
+function addItems(entries, grp) {
+  const g = grp || state.groups[0] || "默认分组";
+  let added = 0;
+  entries.forEach(e => {
+    if (state.items.some(it => it.email === e.email && it.url === e.url)) return;
+    state.items.push({
+      id: crypto.randomUUID ? crypto.randomUUID() : "id-" + Date.now() + "-" + Math.random().toString(36).slice(2),
+      email: e.email, url: e.url, group: e.group || g,
+      contentUrl: null, cursor: null, mailboxId: null
+    });
+    added++;
+  });
+  save(); renderGroups(); renderList();
+  return added;
+}
+function doImportText() {
+  const entries = parseLines(document.getElementById("importText").value);
+  if (!entries.length) { toast("未识别到有效的「邮箱----链接」数据", false); return; }
+  const n = addItems(entries, document.getElementById("groupFilter").value || state.groups[0]);
+  document.getElementById("importText").value = "";
+  closeImport();
+  if (n) {
+    toast("已导入 " + n + " 个邮箱");
+    activeId = state.items[state.items.length - 1].id;
+    renderList(); loadMailbox(true);
+  } else toast("没有新增（全部是重复记录）", false);
+}
+function importFile(ev) {
+  const f = ev.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const raw = String(r.result || "");
+    if (/\.json$/i.test(f.name)) {
+      try {
+        const o = JSON.parse(raw);
+        const arr = Array.isArray(o) ? o : (o.items || []);
+        const clean = arr.filter(x => x && x.email && x.url);
+        if (clean.length) { const n = addItems(clean); toast("已导入 " + n + " 个邮箱"); return; }
+      } catch (e) {}
+    }
+    const parsed = parseLines(raw);
+    if (!parsed.length) { toast("文件中未识别到有效数据", false); return; }
+    const n = addItems(parsed);
+    toast(n ? "已导入 " + n + " 个邮箱" : "没有新增（重复记录）", !!n);
+  };
+  r.readAsText(f, "utf-8");
+  ev.target.value = "";
+}
+function exportData() {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
+  a.download = "mailboxes-backup.json"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast("已导出 " + state.items.length + " 条");
+}
+function renderGroups() {
+  const sel = document.getElementById("groupFilter");
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">全部分组</option>' +
+    state.groups.map(g => '<option value="' + esc(g) + '">' + esc(g) + '</option>').join("");
+  if (Array.prototype.some.call(sel.options, o => o.value === cur)) sel.value = cur;
+}
+function createGroup() {
+  const n = (prompt("新分组名称：") || "").trim();
+  if (!n) return;
+  if (state.groups.indexOf(n) >= 0) { toast("分组已存在", false); return; }
+  state.groups.push(n); save(); renderGroups();
+  toast("已创建分组：" + n);
+}
+function filteredItems() {
+  const q = document.getElementById("searchInput").value.trim().toLowerCase();
+  const g = document.getElementById("groupFilter").value;
+  return state.items.filter(it => (!g || it.group === g) && (!q || String(it.email).toLowerCase().indexOf(q) >= 0));
+}
+function renderList() {
+  const items = filteredItems();
+  document.getElementById("countSpan").textContent = items.length;
+  document.getElementById("mailList").innerHTML = items.length ? items.map(it =>
+    '<div class="item ' + (it.id === activeId ? "active" : "") + '" onclick="selectMailbox(\'' + esc(it.id) + '\')">' +
+      '<div class="avatar" style="' + avatarStyle(it.email) + '">' + esc(initial(it.email)) + '</div>' +
+      '<div class="item-info">' +
+        '<div class="email" title="' + esc(it.email) + '">' + esc(it.email) + '</div>' +
+        '<div class="group-tag">' + esc(it.group) + '</div>' +
+      '</div>' +
+      '<input class="chk" type="checkbox" ' + (selectedIds.has(it.id) ? "checked" : "") +
+        ' onclick="event.stopPropagation();toggleCheck(\'' + esc(it.id) + '\',this.checked)">' +
+    '</div>'
+  ).join("") : '<div class="empty"><span class="big">✉</span><b>还没有邮箱</b>点右上角「＋ 粘贴导入」</div>';
+}
+function toggleCheck(id, c) { if (c) selectedIds.add(id); else selectedIds.delete(id); }
+function toggleSelectAll() {
+  const items = filteredItems();
+  const all = items.length && items.every(i => selectedIds.has(i.id));
+  items.forEach(i => { if (all) selectedIds.delete(i.id); else selectedIds.add(i.id); });
+  renderList();
+}
+function deleteSelected() {
+  if (!selectedIds.size) { toast("请先勾选邮箱", false); return; }
+  if (!confirm("确认删除选中的 " + selectedIds.size + " 条？")) return;
+  state.items = state.items.filter(i => !selectedIds.has(i.id));
+  selectedIds.clear();
+  if (!state.items.some(i => i.id === activeId)) activeId = state.items.length ? state.items[0].id : null;
+  save(); renderList();
+  if (activeId) loadMailbox(true); else renderEmpty();
+}
+function moveSelected() {
+  if (!selectedIds.size) { toast("请先勾选邮箱", false); return; }
+  const t = (prompt("移动到分组：", state.groups[0]) || "").trim();
+  if (!t) return;
+  if (state.groups.indexOf(t) < 0) state.groups.push(t);
+  state.items.forEach(i => { if (selectedIds.has(i.id)) i.group = t; });
+  save(); renderGroups(); renderList();
+  toast("已移动 " + selectedIds.size + " 条到「" + t + "」");
+}
+
+/* ---------------- 收件 ---------------- */
+function stopAuto() { clearTimeout(autoTimer); autoTimer = null; }
+
+function renderEmpty() {
+  document.getElementById("detailPane").innerHTML =
+    '<div class="card empty" style="display:flex;flex-direction:column;justify-content:center;flex:1">' +
+      '<span class="big">📮</span><b>选择一个邮箱</b>' +
+      '<div>邮件、正文和验证码会显示在这里。</div>' +
+    '</div>';
+}
+
+function skeletonShell(email) {
+  return '<div class="card hero">' +
+      '<div class="mailbox-head"><div><div class="mailbox-title">' + esc(email) + '</div>' +
+      '<div class="skeleton sk-line w40" style="width:260px;margin-top:9px"></div></div></div>' +
+      '<div class="otp-zone"><div class="otp-empty">正在打开收件箱…</div></div>' +
+    '</div>' +
+    '<div class="split">' +
+      '<div class="msg-list"><div class="msg-list-head"><strong>邮件</strong></div><div class="msg-items" style="padding:14px">' +
+        '<div class="skeleton sk-line"></div><div class="skeleton sk-line w60"></div>' +
+        '<div class="skeleton sk-line"></div><div class="skeleton sk-line w40"></div>' +
+      '</div></div>' +
+      '<div class="detail"><div class="empty">加载中…</div></div>' +
+    '</div>';
+}
+
+async function apiResolve(item, force) {
+  if (item.contentUrl && !force) return item.contentUrl;
+  const resp = await fetch("/api/resolve", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: item.email, api_url: item.url })
+  });
+  const w = await resp.json();
+  if (!w.ok) throw new Error(w.error || "解析失败");
+  item.mailboxId = w.mailbox.id;
+  item.contentUrl = w.mailbox.content_url;
+  save();
+  return item.contentUrl;
+}
+
+async function selectMailbox(id) {
+  activeId = id; pageOffset = 0; currentDetailId = null; currentMessages = [];
+  renderList();
+  await loadMailbox(true);
+}
+
+async function loadMailbox(force) {
+  stopAuto();
+  const item = state.items.find(i => i.id === activeId);
+  const pane = document.getElementById("detailPane");
+  if (!item) { renderEmpty(); return; }
+  if (busy && !force) return;
+  busy = true;
+
+  pane.innerHTML = skeletonShell(item.email);
+  try {
+    await apiResolve(item, force && !item.contentUrl);
+    renderShell(item);
+    await refreshMessages(item);
+    await refreshOtp(item);
+    scheduleAuto(item);
+  } catch (err) {
+    pane.innerHTML = '<div class="card"><div class="mailbox-title">' + esc(item.email) + '</div>' +
+      '<p class="status err">打开失败：' + esc(err.message) + '</p>' +
+      '<p class="hint">取件链接可能已失效，或 cluster 服务不可达。</p>' +
+      '<button class="primary" style="margin-top:10px" onclick="resetMailbox(\'' + esc(item.id) + '\')">重新解析链接</button></div>';
+  } finally {
+    busy = false;
+  }
+}
+
+async function resetMailbox(id) {
+  const item = state.items.find(i => i.id === id);
+  if (!item) return;
+  item.contentUrl = null; item.cursor = null; save();
+  await loadMailbox(true);
+}
+
+function renderShell(item) {
+  document.getElementById("detailPane").innerHTML =
+    '<div class="card hero">' +
+      '<div class="mailbox-head">' +
+        '<div style="min-width:0">' +
+          '<div class="mailbox-title">' + esc(item.email) +
+            '<span class="live"><i></i>实时</span>' +
+          '</div>' +
+          '<div class="mailbox-url">' + esc(item.url) + '</div>' +
+        '</div>' +
+        '<div class="row">' +
+          '<label class="hint" style="display:flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer">' +
+            '<input type="checkbox" id="autoChk" checked onchange="toggleAuto(this.checked)">自动收件' +
+          '</label>' +
+          '<button onclick="resetMailbox(\'' + esc(item.id) + '\')" title="重新用取件链接换取凭证">重解析</button>' +
+          '<button class="primary" onclick="loadMailbox(true)">↻ 刷新</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="otp-zone" id="otpZone">' +
+        '<div class="otp-empty">正在提取验证码…</div>' +
+      '</div>' +
+      '<div class="status" id="statusLine"></div>' +
+    '</div>' +
+    '<div class="split">' +
+      '<div class="msg-list">' +
+        '<div class="msg-list-head"><strong>邮件</strong><span class="badge" id="msgCount">—</span></div>' +
+        '<div class="msg-items" id="msgItems"><div class="empty" style="padding:34px">正在读取邮件…</div></div>' +
+        '<div class="pager" id="pager"></div>' +
+      '</div>' +
+      '<div class="detail" id="detail"><div class="empty"><span class="big">✉</span>选择邮件查看内容</div></div>' +
+    '</div>';
+}
+
+function setStatus(txt, isErr) {
+  const el = document.getElementById("statusLine");
+  if (!el) return;
+  el.innerHTML = '<span class="chip">最近刷新 ' + esc(txt || "") + '</span>';
+  el.className = "status" + (isErr ? " err" : "");
+  if (isErr) el.textContent = txt || "";
+}
+
+async function refreshOtp(item) {
+  const zone = document.getElementById("otpZone");
+  if (!zone || !item.contentUrl) return;
+
+  // 1) 首选：直接从最新几封邮件正文里抠验证码。
+  //    cluster 的 /otp/wait 会返回服务端缓存的旧验证码（游标卡住不动），
+  //    所以正文才是准的，最新一封优先。
+  const ids = (currentMessages || []).slice(0, 8).map(m => m.id).join(",");
+  if (ids) {
+    try {
+      const resp = await fetch("/api/otp?content_url=" + encodeURIComponent(item.contentUrl) +
+        "&ids=" + encodeURIComponent(ids), { cache: "no-store" });
+      const w = await resp.json();
+      if (w.ok && w.otp) {
+        const hit = (currentMessages || []).find(m => Number(m.id) === Number(w.message_id));
+        item.cursor = w.message_id;
+        save();
+        zone.innerHTML =
+          '<div class="otp-card">' +
+            '<div class="otp-label">最新验证码</div>' +
+            '<div class="otp-value">' +
+              '<span class="otp-digits">' + esc(w.otp) + '</span>' +
+              '<button class="primary" onclick="copyText(\'' + esc(w.otp) + '\',this)">复制验证码</button>' +
+            '</div>' +
+            '<div class="otp-src">' +
+              (hit ? '<span class="chip">🕒 ' + esc(fmtTime(hit.received_at)) + '</span>' : '') +
+              (hit ? '<span class="chip">✉ ' + esc(hit.subject || "（无主题）") + '</span>' : '') +
+            '</div>' +
+          '</div>';
+        return;
+      }
+    } catch (e) { /* 落到下面的服务端接口 */ }
+  }
+
+  // 2) 兜底：服务端验证码接口
+  const url = toOtpUrl(item.contentUrl);
+  const sep = url.indexOf("?") >= 0 ? "&" : "?";
+  const full = url + sep + "after_id=0&wait_seconds=0";
+  try {
+    const resp = await fetch("/api/fetch?url=" + encodeURIComponent(full), { cache: "no-store" });
+    const w = await resp.json();
+    if (!w.ok) { zone.innerHTML = '<div class="otp-empty">验证码读取失败：' + esc(w.error || "") + '</div>'; return; }
+    const arr = Array.isArray(w.json) ? w.json : (w.json ? [w.json] : []);
+    const codes = arr.filter(x => x && x.otp);
+    if (!codes.length) { zone.innerHTML = '<div class="otp-empty">暂未提取到验证码，等新邮件进来</div>'; return; }
+    zone.innerHTML = codes.map(c =>
+      '<div class="otp-card">' +
+        '<div class="otp-label">验证码</div>' +
+        '<div class="otp-value"><span class="otp-digits">' + esc(c.otp) + '</span>' +
+          '<button class="primary" onclick="copyText(\'' + esc(c.otp) + '\',this)">复制验证码</button></div>' +
+        '<div class="otp-src"><span class="chip">🕒 ' + esc(fmtTime(c.time)) + '</span></div>' +
+      '</div>'
+    ).join("");
+  } catch (e) {
+    zone.innerHTML = '<div class="otp-empty">验证码读取异常：' + esc(e.message) + '</div>';
+  }
+}
+
+async function refreshMessages(item) {
+  if (!item.contentUrl) return;
+  const url = item.contentUrl + (item.contentUrl.indexOf("?") >= 0 ? "&" : "?") + "limit=" + PAGE + "&offset=" + pageOffset;
+  try {
+    const resp = await fetch("/api/fetch?url=" + encodeURIComponent(url), { cache: "no-store" });
+    const w = await resp.json();
+    if (!w.ok) throw new Error(w.error || ("HTTP " + w.status));
+    const data = w.json || {};
+    const total = data.total || 0;
+    currentMessages = data.items || [];
+    const cnt = document.getElementById("msgCount");
+    if (cnt) cnt.textContent = total + " 封";
+    const box = document.getElementById("msgItems");
+    if (box) {
+      box.innerHTML = currentMessages.length ? currentMessages.map(m =>
+        '<div class="msg ' + (m.id === currentDetailId ? "active" : "") + '" onclick="openMessage(' + Number(m.id) + ')">' +
+          '<div class="msg-top">' +
+            '<span class="msg-from"><i class="msg-dot"></i><span>' + esc(senderName(m.from)) + '</span></span>' +
+            '<span>' + esc(fmtTime(m.received_at)) + '</span>' +
+          '</div>' +
+          '<strong>' + esc(m.subject || "（无主题）") + '</strong>' +
+        '</div>'
+      ).join("") : '<div class="empty"><span class="big">📭</span>暂无来信</div>';
+    }
+    const pager = document.getElementById("pager");
+    if (pager) {
+      const hasPrev = pageOffset > 0;
+      const hasNext = pageOffset + PAGE < total;
+      pager.innerHTML = (hasPrev || hasNext)
+        ? (hasPrev ? '<button onclick="gotoPage(-1)">← 上一页</button>' : '') +
+          '<span class="hint">' + (pageOffset + 1) + "–" + Math.min(pageOffset + PAGE, total) + " / " + total + '</span>' +
+          (hasNext ? '<button onclick="gotoPage(1)">下一页 →</button>' : '')
+        : "";
+    }
+    setStatus(new Date().toLocaleTimeString("zh-CN"));
+  } catch (err) {
+    setStatus("读取邮件失败：" + err.message, true);
+  }
+}
+
+function gotoPage(delta) {
+  pageOffset = Math.max(0, pageOffset + delta * PAGE);
+  const item = state.items.find(i => i.id === activeId);
+  if (item) refreshMessages(item);
+}
+
+async function openMessage(id) {
+  const item = state.items.find(i => i.id === activeId);
+  if (!item || !item.contentUrl) return;
+  currentDetailId = id;
+  document.querySelectorAll(".msg").forEach(el => el.classList.remove("active"));
+  const idx = currentMessages.findIndex(m => Number(m.id) === Number(id));
+  if (idx >= 0) {
+    const els = document.querySelectorAll(".msg");
+    if (els[idx]) els[idx].classList.add("active");
+  }
+  const det = document.getElementById("detail");
+  det.innerHTML = '<div class="empty">正在读取正文…</div>';
+  try {
+    const url = withPathSuffix(item.contentUrl, "/" + encodeURIComponent(id));
+    const resp = await fetch("/api/fetch?url=" + encodeURIComponent(url), { cache: "no-store" });
+    const w = await resp.json();
+    if (!w.ok) throw new Error(w.error || ("HTTP " + w.status));
+    const m = w.json || {};
+    const otp = extractOtp((m.text || "") + "\n" + (m.html || "").replace(/<[^>]+>/g, " "));
+    det.innerHTML =
+      '<h2>' + esc(m.subject || "（无主题）") + '</h2>' +
+      '<div class="meta">' +
+        '<div><b>发件人</b>' + esc(addr(m.from)) + '</div>' +
+        '<div><b>收件人</b>' + esc(addr(m.to)) + '</div>' +
+        '<div><b>时间</b>' + esc(fmtTime(m.received_at)) + '</div>' +
+      '</div>' +
+      (otp ? '<div class="otp-zone" style="margin-top:14px"><div class="otp-card">' +
+        '<div class="otp-label">本封验证码</div>' +
+        '<div class="otp-value"><span class="otp-digits">' + esc(otp) + '</span>' +
+        '<button class="primary" onclick="copyText(\'' + esc(otp) + '\',this)">复制验证码</button></div>' +
+      '</div></div>' : '') +
+      '<div class="tabs">' +
+        '<div class="seg">' +
+          '<button id="tabText" class="on" onclick="showTab(false)">纯文本</button>' +
+          '<button id="tabHtml" onclick="showTab(true)" ' + (m.html ? "" : "disabled") + '>HTML</button>' +
+        '</div>' +
+        '<button onclick="copyText(' + JSON.stringify(m.text || "").replace(/"/g, "&quot;") + ',this)">复制正文</button>' +
+      '</div>' +
+      '<div id="mailBody"></div>';
+    window.__mail = m;
+    showTab(false);
+  } catch (err) {
+    det.innerHTML = '<div class="empty" style="color:var(--danger)">读取正文失败：' + esc(err.message) + '</div>';
+  }
+}
+
+function showTab(html) {
+  const m = window.__mail || {};
+  const box = document.getElementById("mailBody");
+  if (!box) return;
+  const t = document.getElementById("tabText"), h = document.getElementById("tabHtml");
+  if (t) t.classList.toggle("on", !html);
+  if (h) h.classList.toggle("on", html);
+  if (html) {
+    const frame = document.createElement("iframe");
+    frame.className = "mail-frame";
+    frame.setAttribute("sandbox", "");
+    frame.setAttribute("referrerpolicy", "no-referrer");
+    frame.srcdoc = m.html || "";
+    box.replaceChildren(frame);
+  } else {
+    const div = document.createElement("div");
+    div.className = "body-text";
+    div.textContent = m.text || "（无纯文本正文）";
+    box.replaceChildren(div);
+  }
+}
+
+function scheduleAuto(item) {
+  stopAuto();
+  const chk = document.getElementById("autoChk");
+  if (chk && !chk.checked) return;
+  autoTimer = setTimeout(async () => {
+    if (document.hidden) { scheduleAuto(item); return; }
+    const cur = state.items.find(i => i.id === activeId);
+    if (!cur || cur.id !== item.id) return;
+    await refreshMessages(cur);
+    await refreshOtp(cur);
+    scheduleAuto(cur);
+  }, 2500);
+}
+function toggleAuto(on) { stopAuto(); if (on) { const it = state.items.find(i => i.id === activeId); if (it) scheduleAuto(it); } }
+
+/* ---------------- 初始化 ---------------- */
+renderGroups();
+renderList();
+if (activeId) loadMailbox(true); else renderEmpty();
+</script>
+</body>
+</html>
