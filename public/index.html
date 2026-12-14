@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/mark.svg">
+<link rel="apple-touch-icon" href="/mark.svg">
+<meta name="theme-color" content="#5b6ef5">
 <title>icloud • 本地收件台</title>
 <style>
 :root{
@@ -90,9 +93,16 @@ header{
 .brand{display:flex;align-items:center;gap:11px;min-width:0}
 .mark{
   width:38px;height:38px;border-radius:11px;flex-shrink:0;
-  display:grid;place-items:center;font-size:18px;color:#fff;
-  background:linear-gradient(135deg,var(--brand) 0%,var(--brand-2) 55%,var(--brand-3) 100%);
-  box-shadow:0 8px 20px -8px color-mix(in srgb,var(--brand) 75%,transparent);
+  display:grid;place-items:center;overflow:hidden;
+  background:linear-gradient(180deg,#f7fbff 0%,#e8f3ff 100%);
+  border:1px solid color-mix(in srgb,var(--brand) 16%,var(--border));
+  box-shadow:0 8px 20px -10px color-mix(in srgb,#2f7ff0 70%,transparent), inset 0 1px 0 #fff;
+}
+.mark img{width:32px;height:32px;display:block;filter:drop-shadow(0 2px 4px rgba(47,127,240,.28))}
+[data-theme="dark"] .mark{
+  background:linear-gradient(180deg,#1b2740 0%,#121a2c 100%);
+  border-color:#2a3a58;
+  box-shadow:0 8px 22px -12px #000, inset 0 1px 0 rgba(255,255,255,.06);
 }
 .brand h1{margin:0;font-size:16px;font-weight:700;letter-spacing:.2px;line-height:1.2}
 .brand p{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
@@ -385,15 +395,113 @@ pre{
 .toast.ok .dot{color:var(--ok)}
 @keyframes toastIn{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
 
+/* ---------- 内联展开的邮件正文（手机端） ---------- */
+.msg-body{
+  border-bottom:1px solid var(--border);
+  background:var(--panel-2);
+  padding:0 14px 14px;
+  animation:msgBodyIn .18s ease;
+}
+@keyframes msgBodyIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+.msg-body .mb-head{
+  display:flex;justify-content:space-between;align-items:flex-start;gap:9px;
+  padding:11px 0 9px;
+}
+.msg-body .mb-title{font-size:13.5px;font-weight:700;line-height:1.45;word-break:break-word;color:var(--text)}
+.msg-body .mb-close{
+  flex-shrink:0;padding:5px 10px;font-size:11.5px;font-weight:600;
+  border-radius:7px;border:1px solid var(--border-strong);
+  background:var(--panel);color:var(--muted);cursor:pointer;
+}
+.msg-body .mb-close:active{transform:scale(.96)}
+.msg-body .meta{font-size:11.5px;padding:9px 11px;gap:4px}
+.msg-body .body-text{font-size:12.5px;line-height:1.75;padding:12px;margin-top:10px}
+.msg-body .otp-card{padding:11px 13px;margin-top:10px;min-width:0}
+.msg-body .otp-digits{font-size:24px;letter-spacing:2px}
+.msg-body .tabs{margin:10px 0 0;gap:6px}
+.msg-body .mail-frame{height:48vh;margin-top:10px}
+.msg-body .seg button{padding:6px 11px;font-size:12px}
+
 @media(max-width:1080px){
   .split{flex-direction:column}
   .msg-list{width:100%;max-height:44vh}
   .sidebar{width:290px}
 }
+
+/* ================= 手机端：保持单页长滚动，正文内联展开 ================= */
 @media(max-width:820px){
-  .main{flex-direction:column}
-  .sidebar{width:100%;max-height:38vh;border-right:none;border-bottom:1px solid var(--border)}
-  .content{padding:12px}
+  /* 整页自然滚动，不再把侧栏和内容切成两块固定高度 */
+  html,body{height:auto;overflow-x:hidden;overflow-y:auto}
+  .app{height:auto;min-height:100dvh}
+
+  /* header：品牌占第一行；4 个操作按钮 + 月亮排成第二行同一水平线 */
+  header{flex-wrap:wrap;row-gap:10px;padding:10px 14px}
+  .brand{flex:1 1 100%;min-width:0}
+  .brand h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px}
+  .brand p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* 一行排下：4 个按钮等分剩余宽度，月亮固定在行尾 */
+  .toolbar{
+    flex:1 1 100%;
+    display:flex;
+    flex-wrap:nowrap;
+    align-items:center;
+    gap:5px;
+  }
+  /* 字号保持桌面 13px；只收窄内边距与间距，让文案完整落在框内 */
+  .toolbar button{
+    flex:1 1 0;
+    min-width:0;
+    padding:9px 2px;
+    font-size:13px;
+    line-height:1;
+    text-align:center;
+    white-space:nowrap;
+  }
+  #themeBtn{
+    flex:0 0 auto;
+    padding:9px 9px;
+    font-size:14px;
+    line-height:1;
+  }
+  /* 长文案按内容比例多分宽度，避免 13px 被挤出框 */
+  .toolbar .primary{flex-grow:1.4}
+  .toolbar .danger{flex-grow:1.15}
+
+  /* 单页布局：侧栏在上，内容在下，一起随页面滚动 */
+  .main{display:block;overflow:visible}
+  .sidebar{
+    width:100%;max-height:none;
+    border-right:none;border-bottom:1px solid var(--border);
+    backdrop-filter:none;-webkit-backdrop-filter:none;
+  }
+  .controls{padding:12px;gap:8px}
+  .list{overflow:visible;padding:0 8px 10px}
+  .content{overflow:visible;padding:12px;gap:10px}
+
+  /* 邮箱项：地址折行显示完整，勾选框常显 */
+  .item{padding:10px 9px;gap:9px}
+  .email{white-space:normal;word-break:break-all;line-height:1.35;font-size:13px}
+  .item .chk{opacity:1}
+
+  /* 邮件列表：高度由内容撑开，正文走内联展开 */
+  .split{display:block}
+  .msg-list{width:100%;max-height:none}
+  .msg-items{overflow:visible;max-height:none}
+  .detail{display:none}
+
+  /* 顶部邮箱卡：链接换行显示，不再隐藏 */
+  .mailbox-card{padding:13px 14px}
+  .mailbox-url{display:block;white-space:normal;word-break:break-all}
+  .otp-zone{margin-top:11px}
+  .otp-card,.otp-empty{min-width:0;padding:12px 13px}
+  .otp-digits{font-size:28px;letter-spacing:2px}
+  .otp-value{gap:9px}
+  .otp-src{margin-top:6px;gap:6px}
+
+  .toasts{bottom:16px}
+  .modal{width:100%;padding:16px;border-radius:14px}
+  .modal textarea{min-height:150px}
 }
 </style>
 </head>
@@ -401,7 +509,7 @@ pre{
 <div class="app">
   <header>
     <div class="brand">
-      <div class="mark">✉</div>
+      <div class="mark"><img src="/mark.svg" alt="icloud"></div>
       <div>
         <h1>icloud • 本地收件台</h1>
         <p>隐藏邮箱实时取件 • 验证码自动提取</p>
@@ -471,6 +579,7 @@ let activeId = state.items.length ? state.items[0].id : null;
 let pageOffset = 0;
 let currentMessages = [];
 let currentDetailId = null;
+let inlineHtml = "";        // 当前展开邮件的正文 HTML（手机端内联显示用）
 let autoTimer = null;
 let busy = false;
 
@@ -731,6 +840,8 @@ function moveSelected() {
 /* ---------------- 收件 ---------------- */
 function stopAuto() { clearTimeout(autoTimer); autoTimer = null; }
 
+const isMobile = () => window.matchMedia("(max-width: 820px)").matches;
+
 function renderEmpty() {
   document.getElementById("detailPane").innerHTML =
     '<div class="card empty" style="display:flex;flex-direction:column;justify-content:center;flex:1">' +
@@ -740,7 +851,7 @@ function renderEmpty() {
 }
 
 function skeletonShell(email) {
-  return '<div class="card hero">' +
+  return '<div class="card hero mailbox-card">' +
       '<div class="mailbox-head"><div><div class="mailbox-title">' + esc(email) + '</div>' +
       '<div class="skeleton sk-line w40" style="width:260px;margin-top:9px"></div></div></div>' +
       '<div class="otp-zone"><div class="otp-empty">正在打开收件箱…</div></div>' +
@@ -771,6 +882,7 @@ async function apiResolve(item, force) {
 
 async function selectMailbox(id) {
   activeId = id; pageOffset = 0; currentDetailId = null; currentMessages = [];
+  inlineHtml = "";
   renderList();
   await loadMailbox(true);
 }
@@ -809,7 +921,7 @@ async function resetMailbox(id) {
 
 function renderShell(item) {
   document.getElementById("detailPane").innerHTML =
-    '<div class="card hero">' +
+    '<div class="card hero mailbox-card">' +
       '<div class="mailbox-head">' +
         '<div style="min-width:0">' +
           '<div class="mailbox-title">' + esc(item.email) +
@@ -921,7 +1033,7 @@ async function refreshMessages(item) {
     const box = document.getElementById("msgItems");
     if (box) {
       box.innerHTML = currentMessages.length ? currentMessages.map(m =>
-        '<div class="msg ' + (m.id === currentDetailId ? "active" : "") + '" onclick="openMessage(' + Number(m.id) + ')">' +
+        '<div class="msg ' + (m.id === currentDetailId ? "active" : "") + '" data-id="' + Number(m.id) + '" onclick="openMessage(' + Number(m.id) + ')">' +
           '<div class="msg-top">' +
             '<span class="msg-from"><i class="msg-dot"></i><span>' + esc(senderName(m.from)) + '</span></span>' +
             '<span>' + esc(fmtTime(m.received_at)) + '</span>' +
@@ -929,6 +1041,15 @@ async function refreshMessages(item) {
           '<strong>' + esc(m.subject || "（无主题）") + '</strong>' +
         '</div>'
       ).join("") : '<div class="empty"><span class="big">📭</span>暂无来信</div>';
+
+      // 自动刷新会重建列表：把已展开的正文按原位置补回去，避免闪断
+      if (currentDetailId != null && inlineHtml) {
+        const node = box.querySelector('.msg[data-id="' + Number(currentDetailId) + '"]');
+        if (node) {
+          node.insertAdjacentHTML("afterend",
+            '<div class="msg-body" id="inlineBody" data-for="' + Number(currentDetailId) + '">' + inlineHtml + '</div>');
+        }
+      }
     }
     const pager = document.getElementById("pager");
     if (pager) {
@@ -952,59 +1073,133 @@ function gotoPage(delta) {
   if (item) refreshMessages(item);
 }
 
+/* 正文渲染成 HTML 字符串：手机端塞进列表内联，桌面端塞进右侧面板 */
+function bodyHtml(m) {
+  const otp = extractOtp((m.text || "") + "\n" + (m.html || "").replace(/<[^>]+>/g, " "));
+  return {
+    otp: otp,
+    meta:
+      '<div class="meta">' +
+        '<div><b>发件人</b>' + esc(addr(m.from)) + '</div>' +
+        '<div><b>收件人</b>' + esc(addr(m.to)) + '</div>' +
+        '<div><b>时间</b>' + esc(fmtTime(m.received_at)) + '</div>' +
+      '</div>',
+    otpCard: otp
+      ? '<div class="otp-card">' +
+          '<div class="otp-label">本封验证码</div>' +
+          '<div class="otp-value"><span class="otp-digits">' + esc(otp) + '</span>' +
+          '<button class="primary" onclick="copyText(\'' + esc(otp) + '\',this)">复制验证码</button></div>' +
+        '</div>'
+      : "",
+    tabs:
+      '<div class="tabs">' +
+        '<div class="seg">' +
+          '<button class="on" onclick="showTab(this,false)">纯文本</button>' +
+          '<button onclick="showTab(this,true)" ' + (m.html ? "" : "disabled") + '>HTML</button>' +
+        '</div>' +
+        '<button onclick="copyText(' + JSON.stringify(m.text || "").replace(/"/g, "&quot;") + ',this)">复制正文</button>' +
+      '</div>',
+    text: m.text || "（无纯文本正文）",
+    html: m.html || ""
+  };
+}
+
 async function openMessage(id) {
   const item = state.items.find(i => i.id === activeId);
   if (!item || !item.contentUrl) return;
+
+  // 再次点同一封 = 收起
+  if (Number(currentDetailId) === Number(id)) { closeInline(); return; }
+
   currentDetailId = id;
-  document.querySelectorAll(".msg").forEach(el => el.classList.remove("active"));
-  const idx = currentMessages.findIndex(m => Number(m.id) === Number(id));
-  if (idx >= 0) {
-    const els = document.querySelectorAll(".msg");
-    if (els[idx]) els[idx].classList.add("active");
+  inlineHtml = "";
+  document.querySelectorAll(".msg").forEach(el => {
+    el.classList.toggle("active", Number(el.dataset.id) === Number(id));
+  });
+
+  const mobile = isMobile();
+
+  // 先放骨架：手机端内联在邮件下方，桌面端放右侧面板
+  if (mobile) {
+    removeInline();
+    const node = document.querySelector('.msg[data-id="' + Number(id) + '"]');
+    if (node) {
+      node.insertAdjacentHTML("afterend",
+        '<div class="msg-body" id="inlineBody" data-for="' + Number(id) + '">' +
+          '<div class="empty" style="padding:20px">正在读取正文…</div></div>');
+      node.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  } else {
+    const det = document.getElementById("detail");
+    if (det) det.innerHTML = '<div class="empty">正在读取正文…</div>';
   }
-  const det = document.getElementById("detail");
-  det.innerHTML = '<div class="empty">正在读取正文…</div>';
+
   try {
     const url = withPathSuffix(item.contentUrl, "/" + encodeURIComponent(id));
     const resp = await fetch("/api/fetch?url=" + encodeURIComponent(url), { cache: "no-store" });
     const w = await resp.json();
     if (!w.ok) throw new Error(w.error || ("HTTP " + w.status));
     const m = w.json || {};
-    const otp = extractOtp((m.text || "") + "\n" + (m.html || "").replace(/<[^>]+>/g, " "));
-    det.innerHTML =
-      '<h2>' + esc(m.subject || "（无主题）") + '</h2>' +
-      '<div class="meta">' +
-        '<div><b>发件人</b>' + esc(addr(m.from)) + '</div>' +
-        '<div><b>收件人</b>' + esc(addr(m.to)) + '</div>' +
-        '<div><b>时间</b>' + esc(fmtTime(m.received_at)) + '</div>' +
-      '</div>' +
-      (otp ? '<div class="otp-zone" style="margin-top:14px"><div class="otp-card">' +
-        '<div class="otp-label">本封验证码</div>' +
-        '<div class="otp-value"><span class="otp-digits">' + esc(otp) + '</span>' +
-        '<button class="primary" onclick="copyText(\'' + esc(otp) + '\',this)">复制验证码</button></div>' +
-      '</div></div>' : '') +
-      '<div class="tabs">' +
-        '<div class="seg">' +
-          '<button id="tabText" class="on" onclick="showTab(false)">纯文本</button>' +
-          '<button id="tabHtml" onclick="showTab(true)" ' + (m.html ? "" : "disabled") + '>HTML</button>' +
+    const b = bodyHtml(m);
+
+    if (mobile) {
+      const box = document.getElementById("inlineBody");
+      if (!box) return;
+      box.innerHTML =
+        '<div class="mb-head">' +
+          '<div class="mb-title">' + esc(m.subject || "（无主题）") + '</div>' +
+          '<button class="mb-close" onclick="closeInline()">收起</button>' +
         '</div>' +
-        '<button onclick="copyText(' + JSON.stringify(m.text || "").replace(/"/g, "&quot;") + ',this)">复制正文</button>' +
-      '</div>' +
-      '<div id="mailBody"></div>';
-    window.__mail = m;
-    showTab(false);
+        b.meta +
+        (b.otpCard ? b.otpCard : "") +
+        b.tabs +
+        '<div class="mailBody">' +
+          '<div class="body-text">' + esc(b.text) + '</div>' +
+        '</div>';
+      inlineHtml = box.innerHTML;          // 供自动刷新重建列表后回填
+      window.__inlineMail = m;
+    } else {
+      const det = document.getElementById("detail");
+      if (!det) return;
+      det.innerHTML =
+        '<h2>' + esc(m.subject || "（无主题）") + '</h2>' +
+        b.meta +
+        (b.otpCard ? '<div class="otp-zone" style="margin-top:14px">' + b.otpCard + '</div>' : "") +
+        b.tabs +
+        '<div class="mailBody"><div class="body-text">' + esc(b.text) + '</div></div>';
+      window.__mail = m;
+    }
   } catch (err) {
-    det.innerHTML = '<div class="empty" style="color:var(--danger)">读取正文失败：' + esc(err.message) + '</div>';
+    const msg = '<div class="empty" style="color:var(--danger)">读取正文失败：' + esc(err.message) + '</div>';
+    const box = mobile ? document.getElementById("inlineBody") : document.getElementById("detail");
+    if (box) box.innerHTML = msg;
   }
 }
 
-function showTab(html) {
-  const m = window.__mail || {};
-  const box = document.getElementById("mailBody");
-  if (!box) return;
-  const t = document.getElementById("tabText"), h = document.getElementById("tabHtml");
-  if (t) t.classList.toggle("on", !html);
-  if (h) h.classList.toggle("on", html);
+function removeInline() {
+  const old = document.getElementById("inlineBody");
+  if (old) old.remove();
+}
+function closeInline() {
+  removeInline();
+  currentDetailId = null;
+  inlineHtml = "";
+  window.__inlineMail = null;
+  document.querySelectorAll(".msg").forEach(el => el.classList.remove("active"));
+  const det = document.getElementById("detail");
+  if (det && !isMobile()) det.innerHTML = '<div class="empty"><span class="big">✉</span>选择邮件查看内容</div>';
+}
+/* 纯文本 / HTML 切换：作用域限定在点到的那个正文容器里 */
+function showTab(btn, html) {
+  const scope = btn.closest(".msg-body") || btn.closest(".detail") || document;
+  const seg = btn.closest(".seg");
+  if (seg) seg.querySelectorAll("button").forEach(b => b.classList.remove("on"));
+  btn.classList.add("on");
+
+  const m = scope.id === "inlineBody" ? window.__inlineMail : window.__mail;
+  const box = scope.querySelector(".mailBody");
+  if (!box || !m) return;
+
   if (html) {
     const frame = document.createElement("iframe");
     frame.className = "mail-frame";

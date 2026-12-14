@@ -6,7 +6,7 @@ export const CLUSTER = "https://cluster.lzyozs.online";
 // 只允许代理到这几个域，避免部署成公开的开放代理（SSRF）
 export const ALLOWED_HOSTS = ["cluster.lzyozs.online", "mail.lzyozs.online"];
 
-const ORIGIN_HEADERS = {
+export const ORIGIN_HEADERS = {
   Origin: CLUSTER,
   Referer: CLUSTER + "/inbox/",
 };

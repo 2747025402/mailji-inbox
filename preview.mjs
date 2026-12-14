@@ -1,15 +1,17 @@
 // 本地预览：不装 wrangler 也能跑（纯 Node 18+，零依赖）
 //   node preview.mjs [端口]
-// 静态文件来自 public/，/api/* 走 functions/api/*.js 的真实处理函数
+// 静态文件来自 public/，/api/* 走 functions/ 下的真实处理函数；
+// 动态路由 [id] / [mid] 与 KV 绑定都在这里模拟。
 
 import http from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.argv[2] || process.env.PORT || 18990);
 const PUBLIC_DIR = path.join(__dirname, "public");
+const FUNCTIONS_DIR = path.join(__dirname, "functions");
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -22,12 +24,50 @@ const MIME = {
   ".woff2": "font/woff2",
 };
 
-const routes = {
-  "/api/resolve": () => import("./functions/api/resolve.js"),
-  "/api/fetch": () => import("./functions/api/fetch.js"),
-  "/api/otp": () => import("./functions/api/otp.js"),
-};
+/* ---------------- 路由表 ---------------- */
+// 把 functions/ 下的文件映射成路由：index.js -> 目录，[id].js -> 动态段
+let routes = [];
 
+async function walk(dir, base = "") {
+  const entries = await readdir(dir, { withFileTypes: true });
+  for (const e of entries) {
+    const full = path.join(dir, e.name);
+    const rel = base ? base + "/" + e.name : e.name;
+    if (e.isDirectory()) {
+      await walk(full, rel);
+    } else if (e.name.endsWith(".js") && !rel.startsWith("_lib")) {
+      const segs = rel.replace(/\.js$/, "").split("/");
+      if (segs[segs.length - 1] === "index") segs.pop();
+      routes.push({ segs, file: full });
+    }
+  }
+}
+
+function matchRoute(pathname) {
+  const parts = pathname.split("/").filter(Boolean);
+  let best = null;
+  for (const r of routes) {
+    if (r.segs.length !== parts.length) continue;
+    const params = {};
+    let ok = true;
+    for (let i = 0; i < r.segs.length; i++) {
+      const s = r.segs[i];
+      if (s.startsWith("[") && s.endsWith("]")) {
+        params[s.slice(1, -1)] = decodeURIComponent(parts[i]);
+      } else if (s !== parts[i]) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) {
+      best = { ...r, params };
+      break;
+    }
+  }
+  return best;
+}
+
+/* ---------------- 静态文件 ---------------- */
 async function serveStatic(res, pathname) {
   let rel = decodeURIComponent(pathname);
   if (rel === "/" || rel === "") rel = "/index.html";
@@ -37,6 +77,8 @@ async function serveStatic(res, pathname) {
     return;
   }
   try {
+    const s = await stat(filePath);
+    if (s.isDirectory()) throw new Error("dir");
     const buf = await readFile(filePath);
     res.writeHead(200, {
       "Content-Type": MIME[path.extname(filePath).toLowerCase()] || "application/octet-stream",
@@ -44,7 +86,6 @@ async function serveStatic(res, pathname) {
     });
     res.end(buf);
   } catch {
-    // 单页应用：未知路径回落到 index.html
     try {
       const buf = await readFile(path.join(PUBLIC_DIR, "index.html"));
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
@@ -55,6 +96,7 @@ async function serveStatic(res, pathname) {
   }
 }
 
+/* ---------------- 请求转换 ---------------- */
 async function toWebRequest(req) {
   const chunks = [];
   for await (const c of req) chunks.push(c);
@@ -75,24 +117,29 @@ async function sendWebResponse(res, webRes) {
 
 const server = http.createServer(async (req, res) => {
   const { pathname } = new URL(req.url, "http://127.0.0.1:" + PORT);
-  const loader = routes[pathname];
+  const hit = matchRoute(pathname);
 
-  if (loader) {
+  if (hit) {
     try {
-      const mod = await loader();
-      const handler =
-        req.method === "POST"
-          ? mod.onRequestPost || mod.onRequest
-          : mod.onRequestGet || mod.onRequest;
+      const mod = await import(pathToFileURL(hit.file).href + "?t=" + Date.now());
+      const name =
+        req.method === "POST" ? "onRequestPost"
+        : req.method === "DELETE" ? "onRequestDelete"
+        : req.method === "PUT" ? "onRequestPut"
+        : req.method === "OPTIONS" ? "onRequestOptions"
+        : "onRequestGet";
+      const handler = mod[name] || mod.onRequest;
       if (!handler) {
-        res.writeHead(405).end("Method Not Allowed");
+        res.writeHead(405, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ ok: false, error: { code: "METHOD_NOT_ALLOWED", message: req.method + " 不支持" } }));
         return;
       }
-      const webRes = await handler({ request: await toWebRequest(req) });
+      const webRes = await handler({ request: await toWebRequest(req), env: {}, params: hit.params });
       await sendWebResponse(res, webRes);
     } catch (e) {
+      console.error("[route error]", pathname, e);
       res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify({ ok: false, error: String(e && e.message ? e.message : e) }));
+      res.end(JSON.stringify({ ok: false, error: { code: "INTERNAL", message: String(e && e.message ? e.message : e) } }));
     }
     return;
   }
@@ -100,6 +147,10 @@ const server = http.createServer(async (req, res) => {
   await serveStatic(res, pathname);
 });
 
-server.listen(PORT, "127.0.0.1", () => {
+await walk(FUNCTIONS_DIR);
+
+server.listen(PORT, "0.0.0.0", () => {
   console.log(`本地预览: http://127.0.0.1:${PORT}/`);
+  console.log(`路由 ${routes.length} 条`);
+  for (const r of routes) console.log("  /" + r.segs.join("/"));
 });
