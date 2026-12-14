@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "邮集 · 本地收件台 —— Cloudflare Pages 版（静态页 + Functions 代理）",
+  "description": "icloud · 本地收件台 —— Cloudflare Pages 版（静态页 + Functions 代理）",
   "scripts": {
     "dev": "wrangler pages dev public",
     "deploy": "wrangler pages deploy public --project-name mailji-inbox",

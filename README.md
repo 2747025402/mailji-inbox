@@ -1,4 +1,4 @@
-# 邮集 · 收件台 — Cloudflare Pages 部署
+# icloud · 收件台 — Cloudflare Pages 部署
 
 **线上地址：https://mailji.pages.dev**
 
