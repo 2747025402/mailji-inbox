@@ -457,12 +457,8 @@ pre{
 
 <script>
 const KEY = "mailji_local_v3";
-const DEFAULT_ITEMS = [{
-  id: "default-1",
-  email: "drives00_revue@icloud.com",
-  url: "https://mail.lzyozs.online/api/v1/otp?token=icm_ZGx0AwAAAAAAAdbiI3VMrdoTpmDidtX6JvhRS_TlfTA",
-  group: "默认分组"
-}];
+// 不在源码里写死取件链接（链接即凭证），首次打开为空，由用户自己导入
+const DEFAULT_ITEMS = [];
 
 let state;
 try { state = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { state = null; }
