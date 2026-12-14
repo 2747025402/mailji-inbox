@@ -1,5 +1,7 @@
 # 邮集 · 收件台 — Cloudflare Pages 部署
 
+**线上地址：https://mailji.pages.dev**
+
 静态页 + Pages Functions 代理，无需服务器。前端与本地版一致（[public/index.html](public/index.html)），
 取件逻辑由三个 Functions 承担：
 
@@ -13,30 +15,45 @@
 
 ---
 
-## 一、部署（二选一）
+## 部署状态
 
-### 方式 A：命令行 wrangler
+| 项 | 值 |
+|---|---|
+| Pages 项目 | `mailji` |
+| 生产域名 | https://mailji.pages.dev |
+| 仓库 | https://github.com/2747025402/mailji-inbox |
+| 分支 | `main` |
+| 构建输出目录 | `public` |
+| 触发方式 | `git push` 自动构建（Git 集成已绑定） |
+
+---
+
+## 一、日常更新
 
 ```bash
 cd cloudflare
-npm install
-npx wrangler login                 # 或 export CLOUDFLARE_API_TOKEN=...
-npx wrangler pages deploy public --project-name mailji-inbox
+git add -A
+git commit -m "说明"
+git push
 ```
 
-首次部署会创建项目，输出形如 `https://mailji-inbox.pages.dev`。
+推上去后 Cloudflare 自动构建部署，约 1 分钟内生效。
 
-### 方式 B：连 Git 仓库（推荐，推一次自动构建）
+### 手动触发一次构建
 
-1. 把 `cloudflare/` 目录推到 GitHub / GitLab
-2. Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git
-3. 构建设置：
-   - **Framework preset**: `None`
-   - **Build command**: 留空
-   - **Build output directory**: `public`
-4. Deploy。Functions 会自动从 `functions/` 目录识别，不需要额外配置。
+```bash
+curl -X POST "https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/pages/projects/mailji/deployments" \
+  -H "Authorization: Bearer <CF_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"branch":"main"}'
+```
 
-> `wrangler.toml` 里已写 `pages_build_output_dir = "public"`，两种方式都适用。
+### 直接上传（跳过 Git 构建）
+
+```bash
+cd cloudflare
+npx wrangler pages deploy public --project-name mailji --branch main
+```
 
 ---
 
@@ -61,13 +78,13 @@ npx wrangler pages dev public --port 18990
 ```
 
 > Windows 下若报 `CreateDirectory: #5 拒绝访问, path = miniflare-email-store`，
-> 是 workerd 的临时目录权限问题，改用 `preview.mjs` 或换 `--persist-to` 到可写目录即可。
+> 是 workerd 的临时目录权限问题，改用 `preview.mjs` 即可。
 
 ---
 
 ## 三、使用
 
-1. 打开部署后的站点
+1. 打开 https://mailji.pages.dev
 2. 「＋ 粘贴导入」，一行一条：
    ```
    drives00_revue@icloud.com----https://mail.lzyozs.online/api/v1/otp?token=...
@@ -77,18 +94,21 @@ npx wrangler pages dev public --port 18990
 数据存在浏览器 `localStorage`（key `mailji_local_v3`），换设备需重新导入；
 「导出」可备份成 JSON。
 
+> 源码里**不含任何真实取件链接**——链接即凭证，由使用者自己导入。
+
 ---
 
 ## 四、验证记录
 
-本地 `preview.mjs` 实测（走真实 cluster 接口）：
+线上 `https://mailji.pages.dev` 实测（走真实 cluster 接口）：
 
 ```
-POST /api/resolve        -> ok=true, mailbox id=120546
-GET  /api/fetch (列表)    -> ok=true total=12 items=5
-GET  /api/otp            -> {"otp":"8137144","message_id":1309320}
-GET  /api/fetch (正文)    -> ok=true status=200 subject=github
-GET  /api/fetch (外部域)  -> {"ok":false,"error":"目标不在白名单内"}
+GET  /                        -> 200
+POST /api/resolve             -> ok=true, mailbox id=120546
+GET  /api/fetch (列表)         -> ok=true total=12 items=5
+GET  /api/otp                 -> {"otp":"8137144","message_id":1309320}
+GET  /api/fetch (正文)         -> ok=true status=200 subject=github
+GET  /api/fetch (外部域)       -> {"ok":false,"error":"目标不在白名单内"}
 ```
 
 验证码抽取回归：
@@ -119,6 +139,8 @@ cloudflare/
 
 ## 六、注意
 
-- `/api/fetch` 只代理白名单域，部署后不会被当成通用代理滥用
-- 取件链接本身就是访问凭证，站点若公开部署，建议给 Pages 项目加 **Cloudflare Access** 或自定义域名 + Basic Auth，避免链接被他人使用
+- `/api/fetch` 只代理白名单域，不会被当成通用代理滥用
+- 取件链接本身就是访问凭证；站点是公开的，**不要在页面里写死链接**
+- 如需限制访问，可在 Cloudflare 给 `mailji.pages.dev` 加 **Cloudflare Access**
 - `localStorage` 里的邮箱清单只存在访问者自己的浏览器
+
