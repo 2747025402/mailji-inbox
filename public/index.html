@@ -162,7 +162,14 @@ input[type=checkbox]{width:auto;accent-color:var(--brand);cursor:pointer}
 .row{display:flex;gap:7px;align-items:center}
 .search-wrap{position:relative}
 .search-wrap span{position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--muted);pointer-events:none}
-.search-wrap input{padding-left:31px}
+.search-wrap input{padding-left:31px;padding-right:118px}
+.search-wrap .search-ver{
+  position:absolute;left:auto;right:11px;top:50%;transform:translateY(-50%);
+  font-size:12px;color:var(--muted);pointer-events:none;
+  white-space:nowrap;letter-spacing:.2px;opacity:.9;
+  transition:opacity .15s ease;
+}
+.search-wrap.has-value .search-ver{opacity:0;visibility:hidden}
 .list-meta{
   display:flex;align-items:center;justify-content:space-between;
   padding:9px 16px 8px;font-size:11.5px;color:var(--muted);
@@ -528,9 +535,10 @@ pre{
   <div class="main">
     <aside class="sidebar">
       <div class="controls">
-        <div class="search-wrap">
+        <div class="search-wrap" id="searchWrap">
           <span>⌕</span>
-          <input id="searchInput" placeholder="搜索邮箱..." oninput="renderList()">
+          <input id="searchInput" placeholder="搜索邮箱..." oninput="onSearchInput()">
+          <span class="search-ver" id="searchVer">v:18327117998</span>
         </div>
         <div class="row">
           <select id="groupFilter" onchange="renderList()"></select>
@@ -582,6 +590,10 @@ let currentDetailId = null;
 let inlineHtml = "";        // 当前展开邮件的正文 HTML（手机端内联显示用）
 let autoTimer = null;
 let busy = false;
+let msgSig = "";                // 邮件列表签名（内容没变就不重画，避免抖动）
+let otpSig = "";                // 验证码签名
+let topSeen = {};               // 每个邮箱上次查验证码时看到的最新邮件 id
+let msgProbe = {};              // 每个邮箱上次探测到的 {total, topId}
 
 const PAGE = 50;
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
@@ -652,14 +664,51 @@ function fmtTime(iso) {
   const p = n => String(n).padStart(2, "0");
   return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
 }
+// 验证码可能是纯数字、数字夹字母（b3876f）或纯字母（bpphf）
+const OTP_STOPWORDS = new Set(("code codes verify verification email mail valid please ignore " +
+  "minute minutes mins account security login sign your yours the and for with from this that " +
+  "have will not are you can has was were been being more most some such only than then them " +
+  "they their there these those what when where which while who whom why how all any both each " +
+  "few other own same too very just now also into over after before between under again further " +
+  "once here done shown below enter within received message send sent click link reset confirm " +
+  "welcome thanks thank hello team support service notice info user users password passcode one " +
+  "time using used use new old get set may might must shall should would could about above does " +
+  "did doing make made take taken give").split(/\s+/));
+
+function otpTokenOk(tok) {
+  if (!tok || tok.length < 4 || tok.length > 8) return false;
+  if (!/^[0-9A-Za-z]+$/.test(tok)) return false;
+  if (/[0-9]/.test(tok)) return true;             // 纯数字 / 数字夹字母
+  return !OTP_STOPWORDS.has(tok.toLowerCase());   // 纯字母：排除常见英文词
+}
+
 const extractOtp = t => {
   const s = String(t == null ? "" : t)
     .replace(/(?:https?:\/\/|www\.)\S+/gi, " ")
     .replace(/[0-9A-Za-z_\-]{12,}/g, " ");
-  const m = s.match(/(?:验证码|校验码|verification code|security code|login code|launch code|one[\s-]*time (?:code|password)|passcode|pin code|\bcode\b|\botp\b|\bpin\b)[^0-9]{0,24}(\d{4,8})(?![0-9])/i);
-  if (m) return m[1];
+  const kw = /(?:验证码|校验码|动态码|verification code|security code|login code|launch code|one[\s-]*time (?:code|password)|passcode|pin code|\bcode\b|\botp\b|\bpin\b)/gi;
+  let m;
+  while ((m = kw.exec(s)) !== null) {
+    const tail = s.slice(m.index + m[0].length, m.index + m[0].length + 60);
+    // 带连字符的验证码：4f9-k2
+    const hre = /([0-9A-Za-z]{2,5})[-–—]([0-9A-Za-z]{2,5})/g;
+    let h2;
+    while ((h2 = hre.exec(tail)) !== null) {
+      const joined = h2[1] + h2[2];
+      if (joined.length >= 4 && joined.length <= 8 &&
+          /[A-Za-z]/.test(joined) && otpTokenOk(joined)) return joined;
+    }
+    const re = /[0-9A-Za-z]{4,8}/g;
+    let t2;
+    while ((t2 = re.exec(tail)) !== null) {
+      const tok = t2[0];
+      if (!otpTokenOk(tok)) continue;
+      const gap = tail.slice(0, t2.index).replace(/[^0-9A-Za-z]/g, "").length;
+      if (/[0-9]/.test(tok) || gap <= 6) return tok;
+    }
+  }
   const lines = s.split(/\r?\n/).map(x => x.trim());
-  return lines.find(x => /^\d{4,8}$/.test(x)) || null;
+  return lines.find(x => otpTokenOk(x)) || null;
 };
 
 // 头像配色：按字符串哈希取一个稳定的渐变色
@@ -687,6 +736,26 @@ function toOtpUrl(contentUrl) {
   const u = new URL(contentUrl);
   u.pathname = u.pathname.replace(/\/messages\/?$/, "/otp/wait");
   return u.toString();
+}
+
+/* ---------------- 多上游适配 ----------------
+   contentUrl 是 http(s) 链接时走原有 cluster 代理；
+   是 loveai8://TOKEN 或 tongsheep://TOKEN 时走统一入口 /api/list|detail|upotp。 */
+const isRef = cu => /^(loveai8|tongsheep):\/\//.test(String(cu || ""));
+
+async function upList(cu, limit, offset) {
+  const resp = await fetch("/api/list?ref=" + encodeURIComponent(cu) +
+    "&limit=" + (limit || 50) + "&offset=" + (offset || 0), { cache: "no-store" });
+  return resp.json();
+}
+async function upDetail(cu, id) {
+  const resp = await fetch("/api/detail?ref=" + encodeURIComponent(cu) +
+    "&id=" + encodeURIComponent(String(id)), { cache: "no-store" });
+  return resp.json();
+}
+async function upOtp(cu) {
+  const resp = await fetch("/api/upotp?ref=" + encodeURIComponent(cu), { cache: "no-store" });
+  return resp.json();
 }
 
 /* ---------------- 导入 / 分组 ---------------- */
@@ -796,6 +865,14 @@ function filteredItems() {
   const g = document.getElementById("groupFilter").value;
   return state.items.filter(it => (!g || it.group === g) && (!q || String(it.email).toLowerCase().indexOf(q) >= 0));
 }
+
+// 搜索框有内容时隐藏右侧版本号水印，清空后重新显示
+function onSearchInput() {
+  const wrap = document.getElementById("searchWrap");
+  const inp = document.getElementById("searchInput");
+  if (wrap && inp) wrap.classList.toggle("has-value", inp.value.length > 0);
+  renderList();
+}
 function renderList() {
   const items = filteredItems();
   document.getElementById("countSpan").textContent = items.length;
@@ -865,8 +942,24 @@ function skeletonShell(email) {
     '</div>';
 }
 
+const PROVIDER_RE = /^https?:\/\/(mail-api\.loveai8\.cc|icloud\.tongsheep\.cyou)\//i;
+
 async function apiResolve(item, force) {
   if (item.contentUrl && !force) return item.contentUrl;
+  // 多上游（loveai8 / tongsheep）：链接自带凭证，交给服务端转成内部引用
+  if (PROVIDER_RE.test(item.url || "")) {
+    const resp = await fetch("/api/resolve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: item.email || "", api_url: item.url })
+    });
+    const w = await resp.json();
+    if (!w.ok) throw new Error(w.error || "解析失败");
+    item.mailboxId = w.mailbox.id;
+    item.contentUrl = w.mailbox.content_url;
+    save();
+    return item.contentUrl;
+  }
   const resp = await fetch("/api/resolve", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -882,7 +975,8 @@ async function apiResolve(item, force) {
 
 async function selectMailbox(id) {
   activeId = id; pageOffset = 0; currentDetailId = null; currentMessages = [];
-  inlineHtml = "";
+  inlineHtml = ""; msgSig = ""; otpSig = "";
+  delete msgProbe[id];
   renderList();
   await loadMailbox(true);
 }
@@ -900,7 +994,12 @@ async function loadMailbox(force) {
     await apiResolve(item, force && !item.contentUrl);
     renderShell(item);
     await refreshMessages(item);
-    await refreshOtp(item);
+    // 手动刷新或最新邮件变了，才重取验证码
+    const top = currentMessages[0] && currentMessages[0].id;
+    if (String(top || "") !== String(topSeen[item.id] || "")) {
+      topSeen[item.id] = String(top || "");
+      await refreshOtp(item);
+    }
     scheduleAuto(item);
   } catch (err) {
     pane.innerHTML = '<div class="card"><div class="mailbox-title">' + esc(item.email) + '</div>' +
@@ -915,7 +1014,10 @@ async function loadMailbox(force) {
 async function resetMailbox(id) {
   const item = state.items.find(i => i.id === id);
   if (!item) return;
-  item.contentUrl = null; item.cursor = null; save();
+  item.contentUrl = null; item.cursor = null;
+  delete topSeen[id];
+  delete msgProbe[id];
+  save();
   await loadMailbox(true);
 }
 
@@ -955,14 +1057,77 @@ function renderShell(item) {
 function setStatus(txt, isErr) {
   const el = document.getElementById("statusLine");
   if (!el) return;
-  el.innerHTML = '<span class="chip">最近刷新 ' + esc(txt || "") + '</span>';
-  el.className = "status" + (isErr ? " err" : "");
-  if (isErr) el.textContent = txt || "";
+  if (isErr) {
+    if (el.textContent === txt && el.classList.contains("err")) return;
+    el.textContent = txt || "";
+    el.className = "status err";
+    return;
+  }
+  // 正常状态只更新时间文字，不重建 DOM（避免每次刷新都重排）
+  let chip = el.querySelector(".chip");
+  if (!chip || el.classList.contains("err")) {
+    el.innerHTML = '<span class="chip"></span>';
+    el.className = "status";
+    chip = el.querySelector(".chip");
+  }
+  const next = "最近刷新 " + (txt || "");
+  if (chip.textContent !== next) chip.textContent = next;
 }
 
 async function refreshOtp(item) {
   const zone = document.getElementById("otpZone");
   if (!zone || !item.contentUrl) return;
+
+  // 多上游：统一验证码入口
+  if (isRef(item.contentUrl)) {
+    try {
+      const w = await upOtp(item.contentUrl);
+      if (!w.ok) {
+        const msg = w.error || "读取失败";
+        const sig = "err|" + msg;
+        if (sig === otpSig) return;
+        otpSig = sig;
+        zone.innerHTML = '<div class="otp-empty">' + esc(msg) + '</div>';
+        return;
+      }
+      if (!w.found || !w.otp) {
+        const sig = "none";
+        if (sig === otpSig) return;
+        otpSig = sig;
+        zone.innerHTML = '<div class="otp-empty">还没有收到验证码，等新邮件进来</div>';
+        return;
+      }
+      // 内容没变就不重画，避免每 2.5 秒闪一下
+      const sig = "otp|" + w.otp + "|" + (w.received_at || "") + "|" + (w.subject || "");
+      if (sig === otpSig) {
+        item.cursor = w.message_id || null;
+        setStatus(new Date().toLocaleTimeString("zh-CN"));
+        return;
+      }
+      otpSig = sig;
+      item.cursor = w.message_id || null;
+      save();
+      zone.innerHTML =
+        '<div class="otp-card">' +
+          '<div class="otp-label">最新验证码</div>' +
+          '<div class="otp-value">' +
+            '<span class="otp-digits">' + esc(w.otp) + '</span>' +
+            '<button class="primary" onclick="copyText(\'' + esc(w.otp) + '\',this)">复制验证码</button>' +
+          '</div>' +
+          '<div class="otp-src">' +
+            (w.received_at ? '<span class="chip">🕒 ' + esc(fmtTime(w.received_at)) + '</span>' : '') +
+            (w.subject ? '<span class="chip">✉ ' + esc(w.subject) + '</span>' : '') +
+          '</div>' +
+        '</div>';
+      setStatus(new Date().toLocaleTimeString("zh-CN"));
+    } catch (e) {
+      const sig = "ex|" + e.message;
+      if (sig === otpSig) return;
+      otpSig = sig;
+      zone.innerHTML = '<div class="otp-empty">验证码读取异常：' + esc(e.message) + '</div>';
+    }
+    return;
+  }
 
   // 1) 首选：直接从最新几封邮件正文里抠验证码。
   //    cluster 的 /otp/wait 会返回服务端缓存的旧验证码（游标卡住不动），
@@ -975,7 +1140,11 @@ async function refreshOtp(item) {
       const w = await resp.json();
       if (w.ok && w.otp) {
         const hit = (currentMessages || []).find(m => Number(m.id) === Number(w.message_id));
+        const sig = "body|" + w.otp + "|" + (w.message_id || "") +
+          "|" + (hit ? (hit.received_at || "") + (hit.subject || "") : "");
         item.cursor = w.message_id;
+        if (sig === otpSig) { setStatus(new Date().toLocaleTimeString("zh-CN")); return; }
+        otpSig = sig;
         save();
         zone.innerHTML =
           '<div class="otp-card">' +
@@ -1001,10 +1170,26 @@ async function refreshOtp(item) {
   try {
     const resp = await fetch("/api/fetch?url=" + encodeURIComponent(full), { cache: "no-store" });
     const w = await resp.json();
-    if (!w.ok) { zone.innerHTML = '<div class="otp-empty">验证码读取失败：' + esc(w.error || "") + '</div>'; return; }
+    if (!w.ok) {
+      const msg = "验证码读取失败：" + (w.error || "");
+      const sig = "err|" + msg;
+      if (sig === otpSig) return;
+      otpSig = sig;
+      zone.innerHTML = '<div class="otp-empty">' + esc(msg) + '</div>';
+      return;
+    }
     const arr = Array.isArray(w.json) ? w.json : (w.json ? [w.json] : []);
     const codes = arr.filter(x => x && x.otp);
-    if (!codes.length) { zone.innerHTML = '<div class="otp-empty">暂未提取到验证码，等新邮件进来</div>'; return; }
+    if (!codes.length) {
+      const sig = "none";
+      if (sig === otpSig) return;
+      otpSig = sig;
+      zone.innerHTML = '<div class="otp-empty">暂未提取到验证码，等新邮件进来</div>';
+      return;
+    }
+    const sig = "fallback|" + codes.map(c => c.otp + (c.time || "")).join(",");
+    if (sig === otpSig) return;
+    otpSig = sig;
     zone.innerHTML = codes.map(c =>
       '<div class="otp-card">' +
         '<div class="otp-label">验证码</div>' +
@@ -1014,12 +1199,96 @@ async function refreshOtp(item) {
       '</div>'
     ).join("");
   } catch (e) {
+    const sig = "ex|" + e.message;
+    if (sig === otpSig) return;
+    otpSig = sig;
     zone.innerHTML = '<div class="otp-empty">验证码读取异常：' + esc(e.message) + '</div>';
   }
 }
 
-async function refreshMessages(item) {
+// 轻量探测：只取最新 1 条，用来判断有没有新邮件
+async function probeLatest(item) {
+  if (isRef(item.contentUrl)) {
+    const w = await upList(item.contentUrl, 1, 0);
+    if (!w.ok) throw new Error(w.error || "读取失败");
+    const top = (w.messages || [])[0];
+    return { total: w.total || 0, topId: top ? String(top.id) : "" };
+  }
+  const url = item.contentUrl + (item.contentUrl.indexOf("?") >= 0 ? "&" : "?") + "limit=1&offset=0";
+  const resp = await fetch("/api/fetch?url=" + encodeURIComponent(url), { cache: "no-store" });
+  const w = await resp.json();
+  if (!w.ok) throw new Error(w.error || ("HTTP " + w.status));
+  const data = w.json || {};
+  const top = (data.items || [])[0];
+  return { total: data.total || 0, topId: top ? String(top.id) : "" };
+}
+
+async function refreshMessages(item, light) {
   if (!item.contentUrl) return;
+
+  // 自动刷新（light=true）：先只探 1 条，没变化就不拉整页
+  if (light) {
+    try {
+      const p = await probeLatest(item);
+      const key = p.total + "|" + p.topId;
+      if (msgProbe[item.id] === key) {
+        setStatus(new Date().toLocaleTimeString("zh-CN"));
+        return;
+      }
+      msgProbe[item.id] = key;
+    } catch (err) {
+      /* 探测失败就落到下面的完整拉取 */
+    }
+  }
+
+  // 多上游：统一列表入口
+  if (isRef(item.contentUrl)) {
+    try {
+      const w = await upList(item.contentUrl, PAGE, pageOffset);
+      if (!w.ok) throw new Error(w.error || "读取失败");
+      const incoming = w.messages || [];
+      const sig = "ref|" + (w.total || 0) + "|" + incoming.map(m =>
+        m.id + ":" + (m.subject || "") + ":" + (m.from || "") + ":" + (m.received_at || "")
+      ).join("~");
+      currentMessages = incoming;
+      msgProbe[item.id] = (w.total || 0) + "|" + (incoming[0] ? String(incoming[0].id) : "");
+      const cnt = document.getElementById("msgCount");
+      if (cnt && cnt.textContent !== (w.total || 0) + " 封") cnt.textContent = (w.total || 0) + " 封";
+      if (sig !== msgSig) {
+        msgSig = sig;
+        const box = document.getElementById("msgItems");
+        if (box) {
+          box.innerHTML = incoming.length ? incoming.map(m =>
+            '<div class="msg ' + (String(m.id) === String(currentDetailId) ? "active" : "") +
+              '" data-id="' + esc(String(m.id)) + '" onclick="openMessage(\'' + esc(String(m.id)) + '\')">' +
+              '<div class="msg-top">' +
+                '<span class="msg-from"><i class="msg-dot"></i><span>' + esc(m.from || "—") + '</span></span>' +
+                '<span>' + esc(fmtTime(m.received_at)) + '</span>' +
+              '</div>' +
+              '<strong>' + esc(m.subject || "（无主题）") + '</strong>' +
+            '</div>'
+          ).join("") : '<div class="empty"><span class="big">📭</span>暂无来信</div>';
+          restoreInline();
+        }
+      }
+      const pager = document.getElementById("pager");
+      if (pager) {
+        const total = w.total || 0;
+        const hasPrev = pageOffset > 0;
+        const hasNext = pageOffset + PAGE < total;
+        pager.innerHTML = (hasPrev || hasNext)
+          ? (hasPrev ? '<button onclick="gotoPage(-1)">← 上一页</button>' : '') +
+            '<span class="hint">' + (pageOffset + 1) + "–" + Math.min(pageOffset + PAGE, total) + " / " + total + '</span>' +
+            (hasNext ? '<button onclick="gotoPage(1)">下一页 →</button>' : '')
+          : "";
+      }
+      setStatus(new Date().toLocaleTimeString("zh-CN"));
+    } catch (err) {
+      setStatus("读取邮件失败：" + err.message, true);
+    }
+    return;
+  }
+
   const url = item.contentUrl + (item.contentUrl.indexOf("?") >= 0 ? "&" : "?") + "limit=" + PAGE + "&offset=" + pageOffset;
   try {
     const resp = await fetch("/api/fetch?url=" + encodeURIComponent(url), { cache: "no-store" });
@@ -1027,28 +1296,28 @@ async function refreshMessages(item) {
     if (!w.ok) throw new Error(w.error || ("HTTP " + w.status));
     const data = w.json || {};
     const total = data.total || 0;
-    currentMessages = data.items || [];
+    const incoming = data.items || [];
+    const sig = "http|" + total + "|" + incoming.map(m =>
+      m.id + ":" + (m.subject || "") + ":" + (m.received_at || "")
+    ).join("~");
+    currentMessages = incoming;
+    msgProbe[item.id] = total + "|" + (incoming[0] ? String(incoming[0].id) : "");
     const cnt = document.getElementById("msgCount");
-    if (cnt) cnt.textContent = total + " 封";
-    const box = document.getElementById("msgItems");
-    if (box) {
-      box.innerHTML = currentMessages.length ? currentMessages.map(m =>
-        '<div class="msg ' + (m.id === currentDetailId ? "active" : "") + '" data-id="' + Number(m.id) + '" onclick="openMessage(' + Number(m.id) + ')">' +
-          '<div class="msg-top">' +
-            '<span class="msg-from"><i class="msg-dot"></i><span>' + esc(senderName(m.from)) + '</span></span>' +
-            '<span>' + esc(fmtTime(m.received_at)) + '</span>' +
-          '</div>' +
-          '<strong>' + esc(m.subject || "（无主题）") + '</strong>' +
-        '</div>'
-      ).join("") : '<div class="empty"><span class="big">📭</span>暂无来信</div>';
-
-      // 自动刷新会重建列表：把已展开的正文按原位置补回去，避免闪断
-      if (currentDetailId != null && inlineHtml) {
-        const node = box.querySelector('.msg[data-id="' + Number(currentDetailId) + '"]');
-        if (node) {
-          node.insertAdjacentHTML("afterend",
-            '<div class="msg-body" id="inlineBody" data-for="' + Number(currentDetailId) + '">' + inlineHtml + '</div>');
-        }
+    if (cnt && cnt.textContent !== total + " 封") cnt.textContent = total + " 封";
+    if (sig !== msgSig) {
+      msgSig = sig;
+      const box = document.getElementById("msgItems");
+      if (box) {
+        box.innerHTML = incoming.length ? incoming.map(m =>
+          '<div class="msg ' + (m.id === currentDetailId ? "active" : "") + '" data-id="' + Number(m.id) + '" onclick="openMessage(' + Number(m.id) + ')">' +
+            '<div class="msg-top">' +
+              '<span class="msg-from"><i class="msg-dot"></i><span>' + esc(senderName(m.from)) + '</span></span>' +
+              '<span>' + esc(fmtTime(m.received_at)) + '</span>' +
+            '</div>' +
+            '<strong>' + esc(m.subject || "（无主题）") + '</strong>' +
+          '</div>'
+        ).join("") : '<div class="empty"><span class="big">📭</span>暂无来信</div>';
+        restoreInline();
       }
     }
     const pager = document.getElementById("pager");
@@ -1135,15 +1404,30 @@ async function openMessage(id) {
   }
 
   try {
-    const url = withPathSuffix(item.contentUrl, "/" + encodeURIComponent(id));
-    const resp = await fetch("/api/fetch?url=" + encodeURIComponent(url), { cache: "no-store" });
-    const w = await resp.json();
-    if (!w.ok) throw new Error(w.error || ("HTTP " + w.status));
-    const m = w.json || {};
+    let m;
+    if (isRef(item.contentUrl)) {
+      const w = await upDetail(item.contentUrl, id);
+      if (!w.ok) throw new Error(w.error || "读取失败");
+      m = w.message || {};
+    } else {
+      const url = withPathSuffix(item.contentUrl, "/" + encodeURIComponent(id));
+      const resp = await fetch("/api/fetch?url=" + encodeURIComponent(url), { cache: "no-store" });
+      const w = await resp.json();
+      if (!w.ok) throw new Error(w.error || ("HTTP " + w.status));
+      m = w.json || {};
+    }
     const b = bodyHtml(m);
 
     if (mobile) {
-      const box = document.getElementById("inlineBody");
+      // 自动刷新可能已经重建了列表并删掉骨架，这里补回去
+      let box = document.getElementById("inlineBody");
+      if (!box) {
+        const node = document.querySelector('.msg[data-id="' + String(id) + '"]');
+        if (node) {
+          node.insertAdjacentHTML("afterend", '<div class="msg-body" id="inlineBody" data-for="' + esc(String(id)) + '"></div>');
+          box = document.getElementById("inlineBody");
+        }
+      }
       if (!box) return;
       box.innerHTML =
         '<div class="mb-head">' +
@@ -1179,6 +1463,17 @@ async function openMessage(id) {
 function removeInline() {
   const old = document.getElementById("inlineBody");
   if (old) old.remove();
+}
+// 自动刷新会重建列表：把已展开的正文按原位置补回去，避免闪断
+function restoreInline() {
+  if (currentDetailId == null || !inlineHtml) return;
+  const box = document.getElementById("msgItems");
+  if (!box) return;
+  const node = box.querySelector('.msg[data-id="' + String(currentDetailId) + '"]');
+  if (node) {
+    node.insertAdjacentHTML("afterend",
+      '<div class="msg-body" id="inlineBody" data-for="' + esc(String(currentDetailId)) + '">' + inlineHtml + '</div>');
+  }
 }
 function closeInline() {
   removeInline();
@@ -1223,8 +1518,17 @@ function scheduleAuto(item) {
     if (document.hidden) { scheduleAuto(item); return; }
     const cur = state.items.find(i => i.id === activeId);
     if (!cur || cur.id !== item.id) return;
-    await refreshMessages(cur);
-    await refreshOtp(cur);
+    // 先取列表（1 次上游），列表里带最新邮件 id。
+    // 最新 id 和上次查验证码时一样 → 没有新邮件 → 不必再取正文。
+    if (!cur.lite) await refreshMessages(cur);
+    const after = currentMessages[0] && currentMessages[0].id;
+    const changed = cur.lite || String(after) !== String(topSeen[cur.id] || "");
+    if (changed) {
+      topSeen[cur.id] = String(after || "");
+      await refreshOtp(cur);
+    } else {
+      setStatus(new Date().toLocaleTimeString("zh-CN"));
+    }
     scheduleAuto(cur);
   }, 2500);
 }

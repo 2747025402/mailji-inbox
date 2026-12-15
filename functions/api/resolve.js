@@ -1,4 +1,5 @@
 import { json, fetchText, CLUSTER } from "../_lib/cluster.js";
+import { providerRef } from "../_lib/providers.js";
 
 // POST /api/resolve  { email, api_url }  ->  { ok, mailbox } | { ok:false, error }
 export async function onRequestPost({ request }) {
@@ -11,11 +12,28 @@ export async function onRequestPost({ request }) {
 
   const email = String(payload?.email || "").trim();
   const apiUrl = String(payload?.api_url || "").trim();
-  if (!email || !apiUrl) {
-    return json({ ok: false, error: "email 与 api_url 必填" }, 400);
+  if (!apiUrl) {
+    return json({ ok: false, error: "api_url 必填" }, 400);
   }
   if (!/^https?:\/\//i.test(apiUrl)) {
     return json({ ok: false, error: "api_url 必须是 http(s) 链接" }, 400);
+  }
+
+  // 非 cluster 上游：链接自带凭证，直接返回内部引用，不用去 cluster resolve
+  try {
+    const ref = providerRef(apiUrl);
+    if (ref) {
+      return json({
+        ok: true,
+        mailbox: { id: ref.split("://")[1].slice(0, 16), email, content_url: ref },
+      });
+    }
+  } catch (e) {
+    return json({ ok: false, error: String((e && e.message) || e) }, 400);
+  }
+
+  if (!email) {
+    return json({ ok: false, error: "email 与 api_url 必填" }, 400);
   }
 
   try {

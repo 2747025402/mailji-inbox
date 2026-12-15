@@ -71,10 +71,29 @@ export async function fetchText(target, init = {}, retries = 3) {
 /* ---------------- 验证码抽取 ---------------- */
 
 const OTP_KEYWORD =
-  /(?:验证码|校验码|动态码|verification\s*code|security\s*code|login\s*code|launch\s*code|one[\s-]*time\s*(?:code|password)|passcode|pin\s*code|\bcode\b|\botp\b|\bpin\b)/i;
-const OTP_NUM_SRC = "(?<![0-9A-Za-z])(\\d{4,8})(?![0-9A-Za-z])";
+  /(?:验证码|校验码|动态码|verification\s*code|security\s*code|login\s*code|launch\s*code|one[\s-]*time\s*(?:code|password)|passcode|pin\s*code|\bcode\b|\botp\b|\bpin\b)/gi;
 const URL_RE = /(?:https?:\/\/|www\.)\S+/gi;
 const LONG_TOKEN_RE = /[0-9A-Za-z_-]{12,}/g;
+
+// 纯字母候选要排除的常见英文词
+const OTP_STOPWORDS = new Set((
+  "code codes verify verification email mail valid please ignore minute minutes mins " +
+  "account security login sign your yours the and for with from this that have will not " +
+  "are you can has was were been being more most some such only than then them they their " +
+  "there these those what when where which while who whom why how all any both each few " +
+  "other own same too very just now also into over after before between under again further " +
+  "once here done shown below enter within received message send sent click link reset " +
+  "confirm welcome thanks thank hello team support service notice info user users password " +
+  "passcode one time using used use new old get set may might must shall should would could " +
+  "about above does did doing make made take taken give"
+).split(/\s+/));
+
+function otpTokenOk(tok) {
+  if (!tok || tok.length < 4 || tok.length > 8) return false;
+  if (!/^[0-9A-Za-z]+$/.test(tok)) return false;
+  if (/[0-9]/.test(tok)) return true;            // 纯数字 / 数字夹字母
+  return !OTP_STOPWORDS.has(tok.toLowerCase());  // 纯字母：排除常见词
+}
 
 function cleanBody(text, html) {
   const blob =
@@ -88,22 +107,41 @@ function cleanBody(text, html) {
 export function extractOtp(text, html) {
   const blob = cleanBody(text, html);
 
-  // 1) 关键字就近取值
-  const kw = OTP_KEYWORD.exec(blob);
-  if (kw) {
+  // 1) 关键字就近取值（支持 纯数字 / 数字夹字母 / 纯字母 / 连字符）
+  OTP_KEYWORD.lastIndex = 0;
+  let kw;
+  while ((kw = OTP_KEYWORD.exec(blob)) !== null) {
     const end = kw.index + kw[0].length;
     const tail = blob.slice(end, end + 60);
-    const hit = new RegExp(OTP_NUM_SRC).exec(tail);
-    if (hit) return hit[1];
+
+    // 连字符形式：4f9-k2
+    const hre = /([0-9A-Za-z]{2,5})[-–—]([0-9A-Za-z]{2,5})/g;
+    let h;
+    while ((h = hre.exec(tail)) !== null) {
+      const joined = h[1] + h[2];
+      if (joined.length >= 4 && joined.length <= 8 &&
+          /[A-Za-z]/.test(joined) && otpTokenOk(joined)) return joined;
+    }
+
+    const re = /[0-9A-Za-z]{4,8}/g;
+    let t;
+    while ((t = re.exec(tail)) !== null) {
+      const tok = t[0];
+      if (!otpTokenOk(tok)) continue;
+      const gap = tail.slice(0, t.index).replace(/[^0-9A-Za-z]/g, "").length;
+      if (/[0-9]/.test(tok) || gap <= 6) return tok;
+    }
+
     const head = blob.slice(Math.max(0, kw.index - 60), kw.index);
-    const all = [...head.matchAll(new RegExp(OTP_NUM_SRC, "g"))];
-    if (all.length) return all[all.length - 1][1];
+    const all = [...head.matchAll(/[0-9A-Za-z]{4,8}/g)]
+      .map((x) => x[0]).filter(otpTokenOk);
+    if (all.length) return all[all.length - 1];
   }
 
-  // 2) 独占一行的 4-8 位数字
+  // 2) 独占一行的验证码
   for (const line of blob.split(/\r?\n/)) {
     const s = line.trim();
-    if (/^\d{4,8}$/.test(s)) return s;
+    if (otpTokenOk(s)) return s;
   }
   return null;
 }
